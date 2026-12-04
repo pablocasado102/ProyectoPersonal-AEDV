@@ -57,7 +57,9 @@ library(eurostat)
 library(DT)            # Tablas interactivas para el Anexo II
 library(googlesheets4) # Lectura del seguimiento de Google Sheets
 library(fpp3)          # Series temporales: tsibble, fable, feasts
-library(plotly)        # Gráficos interactivos del Anexo II
+library(factoextra)    # Visualización de componentes principales y k-means
+library(lmtest)        # Contraste de homocedasticidad de Breusch-Pagan
+library(plotly)        # Gráficos interactivos en toda la memoria
 library(tidyverse)     # Ecosistema tidyverse: dplyr, ggplot2, tidyr, lubridate, stringr
 library(scales)        # Formateo de números, porcentajes y sufijos de ejes
 library(gt)            # Formateo de tablas estadísticas y semáforos de tests
@@ -327,14 +329,16 @@ if (!file.exists("vuelos_procesados.rds")) {
       freq == "Q",
       schedule == "TOTAL",
       (unit == "PAS" & tra_meas == "PAS_BRD" & tra_cov %in% c("TOTAL", "INTL", "NAT")) |
-      (unit == "FLIGHT" & tra_meas == "CAF_PAS" & tra_cov == "TOTAL")
+      (unit == "FLIGHT" & tra_meas == "CAF_PAS" & tra_cov %in% c("TOTAL", "INTL", "NAT"))
     ) |>
     mutate(
       atributo = case_when(
-        unit == "PAS" & tra_cov == "TOTAL"    ~ "Pasajeros totales (por hab.)",
-        unit == "PAS" & tra_cov == "INTL"     ~ "Pasajeros internacionales (por hab.)",
-        unit == "PAS" & tra_cov == "NAT"      ~ "Pasajeros nacionales (por hab.)",
-        unit == "FLIGHT" & tra_cov == "TOTAL" ~ "Vuelos comerciales (por 1.000 hab.)"
+        unit == "PAS"    & tra_cov == "TOTAL" ~ "Pasajeros totales (por hab.)",
+        unit == "PAS"    & tra_cov == "INTL"  ~ "Pasajeros internacionales (por hab.)",
+        unit == "PAS"    & tra_cov == "NAT"   ~ "Pasajeros nacionales (por hab.)",
+        unit == "FLIGHT" & tra_cov == "TOTAL" ~ "Vuelos comerciales (por 1.000 hab.)",
+        unit == "FLIGHT" & tra_cov == "INTL"  ~ "Vuelos internacionales (por 1.000 hab.)",
+        unit == "FLIGHT" & tra_cov == "NAT"   ~ "Vuelos nacionales (por 1.000 hab.)"
       ),
       pais_nombre = unname(nombres_europa[geo])
     ) |>
@@ -379,9 +383,22 @@ vuelos_anual <- vuelos_trim |>
 Para ofrecer una visión general de partida antes de entrar en análisis específicos, comparamos en un único panel múltiple la evolución trimestral de España frente al conjunto de la Unión Europea (UE-27) en los cuatro indicadores normalizados por población entre 2005 y 2024:
 
 ```{r series-originales-multipanel, fig.width=10, fig.height=6.5, fig.cap="Figura 2. Evolución trimestral de los cuatro indicadores aéreos per cápita en España y la UE-27 (2005-2024)."}
+atributos_generales <- c(
+  "Pasajeros totales (por hab.)",
+  "Pasajeros internacionales (por hab.)",
+  "Pasajeros nacionales (por hab.)",
+  "Vuelos comerciales (por 1.000 hab.)"
+)
+
 tb_es_eu <- vuelos_comb |>
-  filter(geo %in% c("ES", "EU27_2020"), year >= 2005, year <= 2024, !is.na(valor_pc)) |>
+  filter(
+    geo %in% c("ES", "EU27_2020"),
+    atributo %in% atributos_generales,
+    year >= 2005, year <= 2024,
+    !is.na(valor_pc)
+  ) |>
   mutate(
+    atributo = factor(atributo, levels = atributos_generales),
     region = if_else(geo == "ES", "España", "UE-27"),
     etiqueta_trim = format(fecha_trim, "%Y T%q")
   )
@@ -669,75 +686,153 @@ La distribución europea presenta una fuerte asimetría positiva: la mitad de lo
 
 ## Modelado
 
-### Estructura espacial y perfiles de demanda aérea en Europa
+### Estructura espacial y perfiles de países en el transporte aéreo europeo
 
-Antes de modelar la serie temporal de España, analizamos conjuntamente los cuatro indicadores aéreos por habitante en los 35 territorios europeos con censo consolidado en 2023 (34 países más la referencia de la UE-27):
+> **Pregunta P6:** ¿Qué relación guardan entre sí las dimensiones internacional y doméstica del tráfico aéreo por habitante, qué grupos de países con perfil aéreo similar existen en Europa y en qué grupo se encuadra España?
 
-1. **Pasajeros totales** (pasajeros anuales a bordo por habitante).
-2. **Pasajeros internacionales** (pasajeros anuales internacionales por habitante).
-3. **Pasajeros nacionales** (pasajeros anuales en rutas interiores por habitante).
-4. **Vuelos comerciales** (operaciones comerciales anuales por cada 1.000 habitantes).
+Para aplicar el análisis de componentes principales y la agrupación *k-means* sobre variables comparables y linealmente independientes, fijamos el año consolidado 2023 y el total de servicios (`schedule == "TOTAL"`), y excluimos las categorías `TOTAL` de cobertura —ya que $\text{Total} = \text{Internacional} + \text{Nacional}$ introduciría una dependencia lineal exacta entre columnas—. Obtenemos así **cuatro atributos independientes por habitante** para los 35 territorios europeos con censo disponible (34 países más la UE-27):
+
+1. **Pasajeros internacionales** (pasajeros anuales en rutas exteriores por habitante).
+2. **Pasajeros nacionales** (pasajeros anuales en rutas domésticas por habitante).
+3. **Vuelos internacionales** (operaciones comerciales exteriores anuales por cada 1.000 habitantes).
+4. **Vuelos nacionales** (operaciones comerciales interiores anuales por cada 1.000 habitantes).
+
+#### Simetrización de distribuciones mediante Yeo-Johnson y correlación entre indicadores
+
+Dado que las economías insulares de reducida población generan una acusada asimetría hacia la derecha en las tasas por habitante, estimamos para cada atributo el parámetro óptimo $\lambda$ con `aedv_yeojohnson_lambda()` y transformamos las cuatro columnas con `aedv_yeo_johnson()` antes de tipificar:
 
 ```{r preparacion-pca}
-vuelos_2023_pca <- vuelos_comb |>
-  filter(year == 2023, !is.na(valor_pc), !geo %in% c("EU27_2007", "EU28")) |>
-  mutate(
-    indicador = case_when(
-      unit == "PAS" & tra_cov == "TOTAL"    ~ "Pasajeros totales",
-      unit == "PAS" & tra_cov == "INTL"     ~ "Pasajeros internacionales",
-      unit == "PAS" & tra_cov == "NAT"      ~ "Pasajeros nacionales",
-      unit == "FLIGHT" & tra_cov == "TOTAL" ~ "Vuelos comerciales"
-    )
+atributos_pca_mapa <- c(
+  "Pasajeros internacionales (por hab.)"   = "Pasajeros internacionales",
+  "Pasajeros nacionales (por hab.)"        = "Pasajeros nacionales",
+  "Vuelos internacionales (por 1.000 hab.)" = "Vuelos internacionales",
+  "Vuelos nacionales (por 1.000 hab.)"      = "Vuelos nacionales"
+)
+
+tabla_pca_orig <- vuelos_comb |>
+  filter(
+    year == 2023,
+    atributo %in% names(atributos_pca_mapa),
+    !is.na(valor_pc),
+    !geo %in% c("EU27_2007", "EU28", "UK")
   ) |>
+  mutate(indicador = unname(atributos_pca_mapa[atributo])) |>
   group_by(pais_nombre, indicador) |>
-  summarise(valor_anual_pc = sum(valor_pc, na.rm = TRUE), .groups = "drop")
-
-tabla_pca <- vuelos_2023_pca |>
+  summarise(valor_anual_pc = sum(valor_pc, na.rm = TRUE), .groups = "drop") |>
   pivot_wider(names_from = indicador, values_from = valor_anual_pc) |>
-  select(pais_nombre, `Pasajeros totales`, `Pasajeros internacionales`, `Pasajeros nacionales`, `Vuelos comerciales`) |>
-  drop_na()
+  select(
+    pais_nombre,
+    `Pasajeros internacionales`,
+    `Pasajeros nacionales`,
+    `Vuelos internacionales`,
+    `Vuelos nacionales`
+  ) |>
+  drop_na() |>
+  tibble::column_to_rownames("pais_nombre")
 
-mat_pca <- tabla_pca |> select(-pais_nombre) |> as.matrix()
-rownames(mat_pca) <- tabla_pca$pais_nombre
+resumen_yj <- tibble(Indicador = colnames(tabla_pca_orig)) |>
+  mutate(
+    `Lambda óptimo` = map_dbl(Indicador, \(col) aedv_yeojohnson_lambda(tabla_pca_orig[[col]])),
+    `p-valor SW (original)` = map_dbl(Indicador, \(col) shapiro.test(tabla_pca_orig[[col]])$p.value),
+    `p-valor SW (Yeo-Johnson)` = map2_dbl(
+      Indicador, `Lambda óptimo`,
+      \(col, lam) shapiro.test(aedv_yeo_johnson(tabla_pca_orig[[col]], lam))$p.value
+    )
+  )
+
+tabla_pca_yj <- tabla_pca_orig |>
+  mutate(across(everything(), \(v) aedv_yeo_johnson(v, aedv_yeojohnson_lambda(v))))
+
+resumen_yj |>
+  gt() |>
+  tab_header(
+    title = "Efecto de la transformación de Yeo-Johnson sobre los cuatro indicadores (2023)",
+    subtitle = "Contraste de normalidad de Shapiro-Wilk antes y después de transformar"
+  ) |>
+  fmt_number(columns = `Lambda óptimo`, decimals = 3) |>
+  fmt_scientific(columns = `p-valor SW (original)`, decimals = 2) |>
+  fmt_number(columns = `p-valor SW (Yeo-Johnson)`, decimals = 3)
 ```
 
-#### Relación entre conectividad exterior, movilidad interior y oferta de vuelos
+En escala original los cuatro atributos rechazan con rotundidad la normalidad ($p < 2 \times 10^{-6}$). Tras aplicar Yeo-Johnson, las dos variables internacionales alcanzan plena normalidad ($p = 0,905$ y $p = 0,920 > 0,05$), mientras que en las dos variables domésticas se comprime la cola extrema derecha provocada por Noruega y los países con archipiélagos frente a pequeños Estados sin vuelos interiores.
 
-Calculamos las correlaciones lineales entre los cuatro indicadores por habitante y las representamos con `aedv_matriz_correlacion()`:
+Sobre los atributos normalizados examinamos las relaciones lineales con `aedv_matriz_correlacion()`:
 
-```{r matriz-correlacion, fig.width=8, fig.height=5, fig.cap="Figura 8. Relación lineal entre los cuatro indicadores aéreos por habitante en Europa (2023)."}
-M_cor <- cor(mat_pca)
-aedv_matriz_correlacion(M_cor, title = "Relación entre indicadores aéreos por habitante (2023)")
+```{r matriz-correlacion, fig.width=8, fig.height=5, fig.cap="Figura 8. Matriz de correlación interactiva entre los cuatro indicadores aéreos independientes por habitante (2023)."}
+M_cor <- cor(tabla_pca_yj)
+aedv_matriz_correlacion(M_cor, title = "Correlación entre indicadores aéreos por habitante (2023)")
 ```
 
-1. **Peso dominante del tráfico exterior ($r = 0,99$):** La correlación entre `Pasajeros totales` y `Pasajeros internacionales` alcanza $r = 0,992$, lo que muestra que en la mayoría de países europeos el volumen aéreo depende sobre todo de los enlaces internacionales.
-2. **Ajuste entre vuelos y viajeros ($r = 0,97 - 0,98$):** Las operaciones comerciales por cada 1.000 habitantes guardan una relación casi directa con el volumen de pasajeros por habitante.
-3. **Independencia del tráfico doméstico ($r = 0,13 - 0,32$):** Los `Pasajeros nacionales` apenas guardan correlación lineal con el resto de indicadores, ya que responden a factores geográficos propios (insularidad, relieve montañoso o extensión territorial) y no al tamaño del turismo exterior.
+La matriz muestra una estructura en dos bloques bien diferenciados:
+1. **Bloque exterior ($r = 0,98$):** `Pasajeros internacionales` y `Vuelos internacionales` evolucionan prácticamente al unísono ($r = 0,984$).
+2. **Bloque doméstico ($r = 0,91$):** `Pasajeros nacionales` y `Vuelos nacionales` mantienen también una relación muy estrecha ($r = 0,905$), algo menor que la internacional porque en rutas interinsulares y regionales operan aeronaves de menor capacidad media.
+3. **Independencia entre ambos bloques ($r = 0,19 - 0,24$):** Tener un gran tráfico internacional por habitante apenas guarda relación con tener una red aérea interior densa, ya que esta última depende de la geografía física y del tamaño del país.
 
-#### Posicionamiento de España y de los países europeos según su especialización aérea
+#### Especialización exterior frente a vertebración interior en Europa
 
-Proyectamos conjuntamente los países y los indicadores sobre las dos primeras componentes principales mediante `aedv_pca_biplot(..., dinamico = TRUE)`, destacando a **España** y a la **UE-27**:
+Calculamos las componentes principales sobre la tabla tipificada (`prcomp(..., scale. = TRUE)`), fijando el signo de los ejes por su carga de mayor magnitud y proyectando países y variables con `aedv_pca_biplot(..., dinamico = TRUE)`:
 
-```{r pca-biplot, fig.width=9.5, fig.height=6, fig.cap="Figura 9. Posición relativa de los países europeos según su intensidad aérea exterior e interior (2023)."}
-pca_res <- prcomp(mat_pca, scale. = TRUE)
+```{r pca-biplot, fig.width=9.5, fig.height=6, fig.cap="Figura 9. Posicionamiento de los países europeos y proyección de los cuatro indicadores aéreos en el plano PC1-PC2 (2023)."}
+pca_res <- prcomp(tabla_pca_yj, scale. = TRUE)
+signo_pca <- apply(pca_res$rotation, 2, \(u) sign(u[which.max(abs(u))]))
+pca_res$rotation <- sweep(pca_res$rotation, 2, signo_pca, `*`)
+pca_res$x <- sweep(pca_res$x, 2, signo_pca, `*`)
+
 aedv_pca_biplot(
   pca_res,
   resaltar = c("España", "UE-27"),
-  titulo = "Especialización aérea por habitante en Europa (2023)",
-  porcentaje_rotulos = 75,
+  titulo = "Especialización aérea exterior e interior en Europa (2023)",
+  porcentaje_rotulos = 80,
   dinamico = TRUE
 )
 ```
 
-1. **Primera componente (PC1 — Intensidad aérea global y turística):** `Pasajeros totales`, `Pasajeros internacionales` y `Vuelos comerciales` cargan con el mismo peso positivo (+0,56). En el extremo derecho destacan economías insulares con gran recepción turística respecto a su población, como **Islandia** (PC1 = +7,03), **Malta** (PC1 = +3,77) y **Chipre** (PC1 = +2,96).
-2. **Segunda componente (PC2 — Peso del transporte aéreo interior):** `Pasajeros nacionales` define casi en solitario este eje (carga de −0,97). En la parte inferior sobresale **Noruega** (PC2 = −4,59), donde los fiordos y las grandes distancias septentrionales hacen cotidiano el avión doméstico.
-3. **Posición de España frente a la UE-27:** **España** se ubica en el cuadrante inferior derecho (PC1 = +0,31; PC2 = −1,25), combinando una intensidad internacional superior a la media europea (**UE-27**: PC1 = −0,58; PC2 = +0,44) con un tráfico interior muy relevante por la conexión aérea con Canarias y Baleares.
+1. **Primera componente (PC1 — Intensidad aérea global por habitante):** Los cuatro indicadores cargan con signo positivo y magnitud equilibrada (`Pasajeros internacionales` +0,53; `Vuelos internacionales` +0,51; `Vuelos nacionales` +0,48; `Pasajeros nacionales` +0,48). Hacia la derecha se sitúan los países con mayor uso global del avión por habitante: **Islandia** (+3,79), **Noruega** (+2,88), **Grecia** (+2,26), **España** (+1,88) y **Portugal** (+1,82).
+2. **Segunda componente (PC2 — Red doméstica frente a tráfico exclusivamente exterior):** Separa las variables nacionales (+0,52 en pasajeros y vuelos domésticos) de las internacionales (−0,46 y −0,49). En el extremo inferior aparecen Estados insulares de una sola isla principal o territorios pequeños sin rutas interiores, como **Malta** (−2,65) y **Chipre** (−2,45), mientras que en la parte superior destacan países con fuerte movilidad aérea interna como **Noruega** (+2,04), **Italia** (+1,46) y **España** (+1,27).
+3. **Posición de España respecto a la UE-27:** **España** (`PC1 = +1,88; PC2 = +1,27`) supera con claridad al promedio comunitario (**UE-27**: `PC1 = −0,01; PC2 = +1,27`), combinando una elevada intensidad turística internacional con un transporte aéreo doméstico imprescindible para conectar Canarias y Baleares con la península.
+
+#### Tipología de países europeos según su modelo de movilidad aérea
+
+Agrupamos los 35 territorios en tres perfiles homogéneos aplicando `aedv_kmeans()` sobre las componentes principales seleccionadas y visualizamos los grupos de forma interactiva con `aedv_kmeans_grafico(..., dinamico = TRUE)`:
+
+```{r kmeans-paises, fig.width=9.5, fig.height=6, fig.cap="Figura 10. Agrupación de los países europeos en tres perfiles de transporte aéreo por habitante (2023)."}
+km_res <- aedv_kmeans(pca_res, k = 3)
+
+aedv_kmeans_grafico(
+  km_res,
+  titulo = "Perfiles europeos de movilidad aérea por habitante (k = 3, 2023)",
+  resaltar = c("España", "UE-27"),
+  color_resaltar = "#D9534F",
+  porcentaje_rotulos = 85,
+  dinamico = TRUE
+)
+```
+
+```{r kmeans-tabla-grupos}
+aedv_kmeans_grupos(km_res) |>
+  group_by(Grupo = paste("Grupo", grupo)) |>
+  summarise(
+    `Nº territorios` = n(),
+    `Países integrados` = paste(sort(elemento), collapse = ", "),
+    .groups = "drop"
+  ) |>
+  gt() |>
+  tab_header(
+    title = "Composición de los tres grupos de países europeos en 2023",
+    subtitle = "Agrupación k-means sobre el espacio de componentes principales"
+  )
+```
+
+La partición identifica tres modelos bien definidos en el continente:
+* **Grupo 1 (12 países — Mercados continentales interiores de menor densidad aérea):** agrupa a economías centroeuropeas y del este (Alemania, Polonia, Chequia, Hungría, Rumanía, Bulgaria, Eslovaquia, Eslovenia, Serbia, Macedonia del Norte, Lituania y Estonia), donde el transporte terrestre absorbe buena parte de los desplazamientos y las tasas aéreas por habitante son moderadas o bajas.
+* **Grupo 2 (10 países — Nodos internacionales compactos sin red doméstica):** reúne a Estados pequeños o insulares sin vuelos internos significativos pero con intensa conexión exterior por habitante (Chipre, Malta, Irlanda, Luxemburgo, Bélgica, Países Bajos, Suiza, Austria, Letonia y Montenegro).
+* **Grupo 3 (13 territorios — Países con doble red aérea internacional y doméstica):** integra a **España**, junto con Grecia, Portugal, Italia, Francia, Noruega, Islandia, Suecia, Finlandia, Dinamarca, Croacia, Turquía y el agregado **UE-27**, caracterizados por combinar una red interior activa (por archipiélagos, fiordos o extensión geográfica) con un elevado flujo internacional.
 
 ### Regularidad anual del tráfico aéreo en España y tratamiento de 2020–2021
 
 Construimos la serie trimestral regular (`tsibble`) de pasajeros a bordo en España entre 2005 y 2024, comprobamos con `has_gaps()` que no falte ningún trimestre y superponemos las curvas anuales con `gg_season()`:
 
-```{r tsibble-creacion, fig.width=9.5, fig.height=5, fig.cap="Figura 10. Curvas trimestrales superpuestas de pasajeros aéreos en España por año (2005-2024)."}
+```{r tsibble-creacion, fig.width=9.5, fig.height=5, fig.cap="Figura 11. Curvas trimestrales superpuestas de pasajeros aéreos en España por año (2005-2024)."}
 ts_espana <- vuelos_trim |>
   filter(geo == "ES", year >= 2005, year <= 2024) |>
   transmute(fecha = fecha_trim, pasajeros = values) |>
@@ -779,7 +874,7 @@ ts_espana_limpia <- ts_espana_sin_covid |>
 
 Separamos la serie interpolada en tendencia suave, componente estacional trimestral y resto (*remainder*) con `STL(..., robust = TRUE)`:
 
-```{r stl-descomposicion, fig.width=9.5, fig.height=6, fig.cap="Figura 11. Separación de tendencia, ciclo estacional trimestral y componente residual en España (2005-2024)."}
+```{r stl-descomposicion, fig.width=9.5, fig.height=6, fig.cap="Figura 12. Separación de tendencia, ciclo estacional trimestral y componente residual en España (2005-2024)."}
 fit_stl <- ts_espana_limpia |>
   model(stl = STL(pasajeros ~ season(period = 4), robust = TRUE))
 
@@ -821,7 +916,7 @@ El ajuste selecciona la estructura $\text{ARIMA}(1,0,3)(0,1,0)[4]$, con diferenc
 
 Contrastamos esta predicción con la obtenida mediante `aedv_prediccion_stl_arima()`, que proyecta con ARIMA la tendencia suave de STL y replica el último ciclo estacional observado, representándolas de forma interactiva con `aedv_dibujar_arima_dinamico()` y `aedv_dibujar_stl_arima_dinamico()`:
 
-```{r prediccion-arima-dinamica, fig.width=9.5, fig.height=5, fig.cap="Figura 12. Pronóstico trimestral a dos años vista en España con el modelo ARIMA estacional (2016-2026)."}
+```{r prediccion-arima-dinamica, fig.width=9.5, fig.height=5, fig.cap="Figura 13. Pronóstico trimestral a dos años vista en España con el modelo ARIMA estacional (2016-2026)."}
 tramo_arima_vista <- res_pred_arima |> filter(fecha >= yearquarter("2016 Q1"))
 aedv_dibujar_arima_dinamico(
   tramo_arima_vista,
@@ -830,7 +925,7 @@ aedv_dibujar_arima_dinamico(
 )
 ```
 
-```{r prediccion-stl-dinamica, fig.width=9.5, fig.height=5, fig.cap="Figura 13. Pronóstico trimestral a dos años vista en España combinando descomposición STL y ARIMA (2016-2026)."}
+```{r prediccion-stl-dinamica, fig.width=9.5, fig.height=5, fig.cap="Figura 14. Pronóstico trimestral a dos años vista en España combinando descomposición STL y ARIMA (2016-2026)."}
 res_pred_stl <- aedv_prediccion_stl_arima(ts_espana_limpia, h = 8)
 tramo_stl_vista <- res_pred_stl |> filter(fecha >= yearquarter("2016 Q1"))
 tendencia_stl_vista <- aedv_tendencia(res_pred_stl) |> filter(fecha >= yearquarter("2016 Q1"))
@@ -847,13 +942,35 @@ Ambos métodos apuntan a la continuidad del crecimiento durante 2025 y 2026, pro
 
 ## Evaluación
 
+### Capacidad de síntesis de las componentes y coherencia de los grupos de países
+
+Evaluamos en primer lugar si la reducción de cuatro indicadores a dos dimensiones conserva de manera fiel la información original de los países europeos, empleando `aedv_pca_varianza_grafico()` y `aedv_pca_n_componentes()`:
+
+```{r pca-varianza-evaluacion, fig.width=8.5, fig.height=4.8, fig.cap="Figura 15. Porcentaje de varianza recogida por cada componente principal de los indicadores aéreos europeos (2023)."}
+n_comp_opt <- aedv_pca_n_componentes(pca_res, umbral = 85)
+var_explicada <- round(pca_res$sdev^2 / sum(pca_res$sdev^2) * 100, 2)
+pct_bss <- round(100 * km_res$betweenss / km_res$totss, 1)
+
+p_var <- aedv_pca_varianza_grafico(
+  pca_res,
+  titulo = "Porcentaje de varianza explicada por componente principal (2023)"
+) +
+  theme_minimal(base_size = 12) +
+  theme(plot.title = element_text(face = "bold"))
+
+ggplotly(p_var)
+```
+
+* **Reducción efectiva de la dimensión:** `aedv_pca_n_componentes()` determina que bastan **`r n_comp_opt` componentes principales** para superar ampliamente el umbral del 85 %: **PC1 recoge el `r format(var_explicada[1], decimal.mark = ",")` %** y **PC2 el `r format(var_explicada[2], decimal.mark = ",")` %**, acumulando entre ambas el **`r format(sum(var_explicada[1:2]), decimal.mark = ",")` %** de la varianza total. Las componentes tercera (`r format(var_explicada[3], decimal.mark = ",")` %) y cuarta (`r format(var_explicada[4], decimal.mark = ",")` %) reflejan únicamente pequeñas diferencias de ocupación media por vuelo entre rutas domésticas e internacionales. Pasar de cuatro variables a dos ejes conlleva una pérdida mínima del 2,7 %, por lo que el plano factorial representa la realidad europea casi sin distorsión.
+* **Calidad de los tres perfiles obtenidos con *k-means*:** al agrupar directamente sobre esas dos primeras componentes (`n_componentes = 2`), los tres grupos presentan contornos convexos completamente separados sin solapamiento en el plano y explican el **`r format(pct_bss, decimal.mark = ",")` %** de la dispersión total entre países (`betweenss / totss`), diferenciando con nitidez los mercados interiores centroeuropeos, los nodos insulares o pequeños exclusivamente internacionales y los países con doble red exterior y doméstica como España.
+
 ### Validez estadística de los modelos temporales de España
 
 Comprobamos si los errores de ajuste se comportan como ruido blanco (media cero, ausencia de autocorrelación, normalidad y varianza constante) empleando `aedv_residuos()`, `aedv_tests_residuos()` y `aedv_tabla_tests()`.
 
 #### Comportamiento de los residuos del ajuste estacional
 
-```{r diagnostico-residuos, fig.width=9.5, fig.height=4.5, fig.cap="Figura 14. Evolución temporal de los residuos del modelo ARIMA estacional en España con referencia en cero."}
+```{r diagnostico-residuos, fig.width=9.5, fig.height=4.5, fig.cap="Figura 16. Evolución temporal de los residuos del modelo ARIMA estacional en España con referencia en cero."}
 residuos_arima <- aedv_residuos(res_pred_arima)
 
 p_res <- residuos_arima |>
@@ -890,7 +1007,7 @@ aedv_tabla_tests(tests_arima, titulo = "Contrastes de ruido blanco sobre los res
 
 Representamos igualmente el *remainder* de la descomposición STL frente al tiempo con referencia en cero y evaluamos sus cuatro propiedades estadísticas:
 
-```{r remainder-stl-grafico, fig.width=9.5, fig.height=4.5, fig.cap="Figura 15. Evolución temporal del remainder de la descomposición STL en España (2005-2024)."}
+```{r remainder-stl-grafico, fig.width=9.5, fig.height=4.5, fig.cap="Figura 17. Evolución temporal del remainder de la descomposición STL en España (2005-2024)."}
 p_rem <- comp_stl |>
   as_tibble() |>
   mutate(etiqueta_trim = format(fecha, "%Y T%q")) |>
