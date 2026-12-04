@@ -374,193 +374,238 @@ vuelos_anual <- vuelos_trim |>
   )
 ```
 
-### Evolución de los indicadores per cápita: España frente a la UE-27
+### Intensidad del transporte aéreo por habitante: España frente a la UE-27
 
-Para obtener una visión general estructurada del fenómeno, comparamos la evolución temporal de España con el agregado de la Unión Europea (UE-27) en cada uno de los cuatro atributos combinados per cápita a lo largo del periodo 2005-2024:
+Para ofrecer una visión general de partida antes de entrar en análisis específicos, comparamos en un único panel múltiple la evolución trimestral de España frente al conjunto de la Unión Europea (UE-27) en los cuatro indicadores normalizados por población entre 2005 y 2024:
 
-```{r series-originales-multipanel, fig.cap="Figura 2. Comparativa per cápita del transporte aéreo entre España y la UE-27 (2005-2024)."}
+```{r series-originales-multipanel, fig.width=10, fig.height=6.5, fig.cap="Figura 2. Evolución trimestral de los cuatro indicadores aéreos per cápita en España y la UE-27 (2005-2024)."}
 tb_es_eu <- vuelos_comb |>
   filter(geo %in% c("ES", "EU27_2020"), year >= 2005, year <= 2024, !is.na(valor_pc)) |>
-  mutate(region = if_else(geo == "ES", "España", "UE-27"))
+  mutate(
+    region = if_else(geo == "ES", "España", "UE-27"),
+    etiqueta_trim = format(fecha_trim, "%Y T%q")
+  )
 
-p_es_eu <- ggplot(tb_es_eu, aes(x = as.Date(fecha_trim), y = valor_pc, color = region)) +
+p_es_eu <- ggplot(
+  tb_es_eu,
+  aes(
+    x = as.Date(fecha_trim),
+    y = valor_pc,
+    color = region,
+    group = region,
+    text = paste0(
+      "<b>", region, "</b> (", etiqueta_trim, ")<br>",
+      atributo, ": ", format(round(valor_pc, 2), decimal.mark = ",")
+    )
+  )
+) +
   geom_line(linewidth = 0.85) +
   facet_wrap(~ atributo, scales = "free_y", ncol = 2) +
   scale_color_manual(values = c("España" = "#D9534F", "UE-27" = "#2B5C8F")) +
   scale_x_date(date_breaks = "4 years", date_labels = "%Y") +
   labs(
     title = "Evolución per cápita del transporte aéreo: España frente a la UE-27 (2005-2024)",
-    subtitle = "Cuatro dimensiones comparadas: tráfico total, internacional, nacional y operaciones por habitante",
     x = "Año",
-    y = "Valor normalizado per cápita",
-    color = "Territorio",
-    caption = "Fuente: Eurostat (avia_paoc y demo_pjan)"
+    y = "Valor normalizado por habitante",
+    color = "Territorio"
   ) +
   theme_bw(base_size = 11) +
-  theme(
-    plot.title = element_text(face = "bold"),
-    legend.position = "bottom"
-  )
+  theme(plot.title = element_text(face = "bold"))
 
-ggplotly(p_es_eu)
+ggplotly(p_es_eu, tooltip = "text") |>
+  plotly::layout(legend = list(orientation = "h", x = 0.35, y = -0.12))
 ```
 
-**Comentario:** El panel comparativo per cápita aporta conclusiones reveladoras sobre la posición estratégica de España respecto a la media comunitaria:
-1. **Pasajeros totales per cápita:** España supera de forma sistemática a la UE-27 durante todo el horizonte temporal, alcanzando en los trimestres estivales ratios de hasta 1.4 pasajeros por habitante frente a los 0.6 de la media europea.
-2. **Pasajeros internacionales per cápita:** Refleja la enorme intensidad de la demanda turística externa hacia España, duplicando holgadamente los registros comunitarios medios.
-3. **Pasajeros nacionales per cápita:** Este atributo evidencia una brecha estructural todavía más acusada: en España el tráfico aéreo interior tiene un peso per cápita muy superior al europeo debido a la discontinuidad geográfica peninsular y la necesidad imprescindible de transporte aéreo hacia los archipiélagos canario y balear.
-4. **Vuelos comerciales por cada 1.000 habitantes:** La operativa de aeronaves sigue una pauta gemela a la del pasaje, con España manteniendo una densidad de vuelos comerciales significativamente superior a la media de la Unión Europea. Ambos territorios acusan el colapso abrupto de 2020 y una enérgica recuperación posterior que alcanza máximos históricos en 2024.
+La comparativa por habitante muestra con claridad el peso diferencial del sector aéreo en España respecto a la media comunitaria:
 
-### Concentración del tráfico aéreo en Europa
+1. **Pasajeros totales per cápita:** España supera de forma sistemática a la UE-27 durante todo el periodo, alcanzando en los veranos recientes más de 1,6 pasajeros trimestrales por habitante frente a los 0,6 de la media europea.
+2. **Pasajeros internacionales per cápita:** Refleja la fuerte tracción del turismo exterior hacia España, duplicando los registros medios comunitarios en temporada alta.
+3. **Pasajeros nacionales per cápita:** Aquí la diferencia relativa es aún más marcada: la condición peninsular y, sobre todo, la conectividad obligada con Canarias y Baleares sostienen un tráfico interior por habitante muy superior al promedio europeo.
+4. **Vuelos comerciales por cada 1.000 habitantes:** La oferta de operaciones aéreas acompaña de forma paralela a la demanda de viajeros, acusando en ambos territorios la paralización de 2020 y alcanzando máximos históricos en 2024.
 
-> **Pregunta P2:** ¿Qué proporción del tráfico aéreo europeo concentran los principales países y qué porcentaje del pasaje continental corresponde a España en 2023?
+### ¿Qué países concentran el volumen de pasajeros en Europa?
 
-Representar los 36 países europeos en un único gráfico circular o de barras satura la visualización y vuelve la leyenda ilegible. Para simplificarlo, aplicamos el criterio de Pareto visto en clase: calculamos con `aedv_pareto_value()` el umbral que acumula el 75 % del pasaje en 2023 y agrupamos a todos los demás países en la categoría `"Otros"`.
+> **Pregunta P2:** ¿Qué proporción del tráfico aéreo europeo concentran los principales países y qué cuota alcanza España tanto en volumen total como por habitante?
 
-```{r pareto-analisis, fig.cap="Figura 3. Concentración del tráfico aéreo en Europa (2023): ranking por país y distribución porcentual."}
+Representar los 36 países europeos por separado en un gráfico de barras o de sectores dificulta la lectura. Aplicamos el criterio de Pareto mediante `aedv_pareto_value()` fijando un umbral del 75 % sobre el tráfico anual de 2023 y agrupando el resto de mercados menores bajo la categoría `"Otros"`:
+
+```{r pareto-barras, fig.width=9.5, fig.height=5, fig.cap="Figura 3. Países que concentran al menos el 75 % del tráfico aéreo europeo en 2023 (millones de pasajeros y cuota continental)."}
 tb_2023 <- vuelos_anual |>
   filter(year == 2023, total_pasajeros > 0)
 
-# Umbral de corte Pareto al 75%
 corte_pareto <- aedv_pareto_value(tb_2023$total_pasajeros, 0.75)
 
-# Agrupamos los países que no alcanzan el corte en "Otros"
 tb_pareto <- tb_2023 |>
-  mutate(pais = if_else(total_pasajeros >= corte_pareto, geo, "Otros")) |>
+  mutate(pais = if_else(total_pasajeros >= corte_pareto, pais_nombre, "Otros")) |>
   group_by(pais) |>
   summarise(total_pasajeros = sum(total_pasajeros), .groups = "drop") |>
-  arrange(desc(total_pasajeros)) |>
   mutate(
+    es_otros = (pais == "Otros"),
     pct = total_pasajeros / sum(total_pasajeros),
     porc = scales::percent(pct, accuracy = 0.1)
-  )
+  ) |>
+  arrange(es_otros, desc(total_pasajeros)) |>
+  mutate(pais_orden = forcats::fct_inorder(pais))
 
-# 1. Gráfico de barras ordenado con España destacada en rojo
-g_bar <- ggplot(tb_pareto, aes(x = reorder(pais, -total_pasajeros), y = total_pasajeros / 1e6, fill = (pais == "ES"),
-                               text = paste0("País: ", pais, "<br>Pasajeros: ", round(total_pasajeros / 1e6, 1), " M<br>Cuota: ", porc))) +
+g_bar <- ggplot(
+  tb_pareto,
+  aes(
+    x = pais_orden,
+    y = total_pasajeros / 1e6,
+    fill = case_when(
+      pais == "España" ~ "España",
+      pais == "Otros"  ~ "Otros",
+      TRUE             ~ "Resto"
+    ),
+    text = paste0(
+      "<b>", pais, "</b><br>",
+      "Pasajeros (2023): ", format(round(total_pasajeros / 1e6, 1), decimal.mark = ","), " M<br>",
+      "Cuota europea: ", porc
+    )
+  )
+) +
   geom_col(show.legend = FALSE) +
-  geom_text(aes(label = porc), vjust = -0.4, size = 3.5) +
-  scale_fill_manual(values = c("FALSE" = "#4A90E2", "TRUE" = "#D9534F")) +
+  scale_fill_manual(values = c("España" = "#D9534F", "Resto" = "#3B7DDD", "Otros" = "#90A4AE")) +
   scale_y_continuous(labels = scales::comma_format(suffix = " M")) +
   labs(
-    title = "Ranking de pasajeros por país (2023) - Umbral Pareto 75%",
-    subtitle = "España lidera el tráfico europeo con un 15.0% del total",
-    x = "País",
-    y = "Millones de pasajeros",
-    caption = "Fuente: Eurostat (avia_paoc)"
+    title = "Concentración del tráfico aéreo en Europa por país (2023, Pareto 75 %)",
+    x = "",
+    y = "Millones de pasajeros anuales"
   ) +
   theme_minimal(base_size = 12) +
-  theme(plot.title = element_text(face = "bold"))
-
-# 2. Gráfico circular interactivo con plot_ly
-g_pie <- plot_ly(tb_pareto, labels = ~pais, values = ~total_pasajeros, type = "pie",
-                 textposition = "inside", textinfo = "label+percent",
-                 marker = list(colors = if_else(tb_pareto$pais == "ES", "#D9534F", "#4A90E2")),
-                 showlegend = TRUE) |>
-  layout(title = list(text = "Distribución del tráfico aéreo en Europa (Pareto 75%)"))
-
-ggplotly(g_bar, tooltip = "text")
-g_pie
-```
-
-**Comentario:** Los gráficos confirman una marcada concentración espacial del transporte aéreo europeo: únicamente 5 países —España (15.0 %), Alemania (11.8 %), Turquía (10.7 %), Italia (10.4 %) y Francia (10.2 %)— concentran el 58.1 % de todos los pasajeros de Europa en 2023. España encabeza el ranking continental con 236.5 millones de pasajeros anuales, superando a mercados más poblados debido a su condición de potencia turística y a la necesidad de conectividad de sus archipiélagos (Canarias y Baleares).
-
-### Impacto de la pandemia y ritmo de recuperación por países
-
-> **Pregunta P1:** ¿En qué porcentaje cayó el número de pasajeros en el segundo trimestre de 2020 frente al mismo trimestre de 2019 y qué diferencias se observan en la velocidad de recuperación relativa (Base 100) entre países?
-
-Para evaluar con rigor el impacto de la pandemia distinguimos dos análisis complementarios:
-1. **La caída interanual en el trimestre de confinamiento estricto:** Calculamos el descenso porcentual del segundo trimestre de 2020 respecto al segundo trimestre de 2019 mediante:
-$$\text{Caída interanual (\%)} = 100 \times \left(1 - \frac{\text{Pasajeros}_{2020\text{Q2}}}{\text{Pasajeros}_{2019\text{Q2}}}\right)$$
-2. **La trayectoria de recuperación relativa:** Para comparar la velocidad de salida de la crisis neutralizando las diferencias de volumen entre países, calculamos un **número índice en Base 100** tomando como referencia el último trimestre previo a la pandemia (`2019 Q4 = 100`):
-$$I_t = 100 \times \frac{\text{Pasajeros}_t}{\text{Pasajeros}_{2019\text{Q4}}}$$
-
-```{r base100-multipanel, fig.cap="Figura 4. Trayectoria de recuperación del tráfico aéreo (Base 100: 2019 Q4 = 100) en 6 países europeos."}
-paises_foco <- c("ES", "DE", "FR", "IT", "PT", "EL")
-nombres_paises <- c(
-  "ES" = "España", "DE" = "Alemania", "FR" = "Francia",
-  "IT" = "Italia", "PT" = "Portugal", "EL" = "Grecia"
-)
-
-# 1. Cálculo de la caída interanual en 2020 Q2 vs 2019 Q2
-tb_caida <- vuelos_trim |>
-  filter(geo %in% paises_foco, fecha_trim %in% c(yearquarter("2019 Q2"), yearquarter("2020 Q2"))) |>
-  select(geo, fecha_trim, values) |>
-  pivot_wider(names_from = fecha_trim, values_from = values) |>
-  rename(q2_2019 = `2019 Q2`, q2_2020 = `2020 Q2`) |>
-  mutate(
-    pais = nombres_paises[geo],
-    caida_pct = 100 * (1 - q2_2020 / q2_2019)
+  theme(
+    plot.title = element_text(face = "bold"),
+    axis.text.x = element_text(angle = 30, hjust = 1)
   )
 
-# 2. Serie en Base 100 (2019 Q4 = 100)
+ggplotly(g_bar, tooltip = "text")
+```
+
+```{r pareto-disco, fig.width=8.5, fig.height=5, fig.cap="Figura 4. Reparto porcentual del pasaje aéreo europeo en 2023 según el umbral de Pareto al 75 %."}
+colores_disco <- c(
+  "#D9534F", "#2B5C8F", "#3B7DDD", "#4EA8DE", "#56CFE1",
+  "#48BFE3", "#64DFDF", "#72EFDD", "#80FFDB", "#A8DADC", "#B0BEC5"
+)
+
+plot_ly(
+  tb_pareto,
+  labels = ~pais_orden,
+  values = ~total_pasajeros,
+  type = "pie",
+  sort = FALSE,
+  textposition = "inside",
+  textinfo = "label+percent",
+  hovertemplate = "<b>%{label}</b><br>Pasajeros: %{value:,.0f}<br>Cuota: %{percent}<extra></extra>",
+  marker = list(colors = colores_disco[seq_len(nrow(tb_pareto))],
+                line = list(color = "#FFFFFF", width = 1.5)),
+  showlegend = TRUE
+) |>
+  plotly::layout(
+    title = list(text = "Cuota de mercado aérea en Europa en 2023 (Pareto 75 %)"),
+    margin = list(t = 55)
+  )
+```
+
+Diez países bastan para reunir el **77,0 %** de todos los pasajeros europeos (mientras que los otros 25 Estados agrupados en `"Otros"` suman el 23,0 % restante). Más aún, los cinco mayores mercados —España (15,0 %), Alemania (11,8 %), Turquía (10,7 %), Italia (10,4 %) y Francia (10,2 %)— concentran por sí solos el **58,1 %** del tráfico continental. España lidera Europa en volumen absoluto con **236,5 millones de pasajeros** en 2023 y mantiene también una clara ventaja relativa con **4,92 pasajeros por habitante**, más del doble que Alemania (2,23) o Francia (2,35).
+
+### Desplome en 2020 y recuperación en dos velocidades entre el sur y el centro de Europa
+
+> **Pregunta P1:** ¿En qué porcentaje cayó el número de pasajeros en el segundo trimestre de 2020 frente al mismo trimestre de 2019 y qué diferencias se observan en la velocidad de recuperación relativa (Base 100) entre países del sur y del centro de Europa?
+
+Para cuantificar tanto el choque inicial de las restricciones de movilidad como el ritmo posterior de reactivación utilizamos dos medidas complementarias:
+1. **La caída interanual en el trimestre de confinamiento estricto** (2020 T2 frente a 2019 T2):
+$$\text{Caída interanual (\%)} = 100 \times \left(1 - \frac{\text{Pasajeros}_{2020\text{T2}}}{\text{Pasajeros}_{2019\text{T2}}}\right)$$
+2. **Un número índice en Base 100** fijando como referencia común el último trimestre previo a la pandemia (`2019 Q4 = 100`), que permite comparar países de distinto tamaño en la misma escala relativa:
+$$I_t = 100 \times \frac{\text{Pasajeros}_t}{\text{Pasajeros}_{2019\text{T4}}}$$
+
+```{r base100-multipanel, fig.width=10, fig.height=5.8, fig.cap="Figura 5. Evolución relativa del tráfico aéreo en Base 100 (2019 T4 = 100) en seis mercados europeos (2018-2024)."}
+paises_foco <- c("ES", "DE", "FR", "IT", "PT", "EL")
+
+tb_caida <- vuelos_trim |>
+  filter(geo %in% paises_foco, fecha_trim %in% c(yearquarter("2019 Q2"), yearquarter("2020 Q2"))) |>
+  select(pais_nombre, fecha_trim, values) |>
+  pivot_wider(names_from = fecha_trim, values_from = values) |>
+  rename(q2_2019 = `2019 Q2`, q2_2020 = `2020 Q2`) |>
+  mutate(caida_pct = 100 * (1 - q2_2020 / q2_2019))
+
 tb_indice <- vuelos_trim |>
   filter(geo %in% paises_foco, year >= 2018, year <= 2024) |>
-  group_by(geo) |>
+  group_by(pais_nombre) |>
   arrange(fecha_trim) |>
   mutate(
     valor_base = values[fecha_trim == yearquarter("2019 Q4")][1],
     indice = 100 * values / valor_base,
-    pais_nombre = nombres_paises[geo]
+    etiqueta_trim = format(fecha_trim, "%Y T%q")
   ) |>
   ungroup()
 
-p_indice <- ggplot(tb_indice, aes(x = as.Date(fecha_trim), y = indice, color = pais_nombre,
-                                  text = paste0("País: ", pais_nombre, "<br>Trimestre: ", as.character(fecha_trim), "<br>Índice: ", round(indice, 1)))) +
+p_indice <- ggplot(
+  tb_indice,
+  aes(
+    x = as.Date(fecha_trim),
+    y = indice,
+    color = pais_nombre,
+    group = pais_nombre,
+    text = paste0(
+      "<b>", pais_nombre, "</b> (", etiqueta_trim, ")<br>",
+      "Índice (2019 T4 = 100): ", format(round(indice, 1), decimal.mark = ",")
+    )
+  )
+) +
   geom_line(linewidth = 0.85, show.legend = FALSE) +
   geom_hline(yintercept = 100, linetype = "dashed", color = "grey50") +
-  facet_wrap(~pais_nombre, ncol = 3) +
+  facet_wrap(~ pais_nombre, ncol = 3) +
   scale_x_date(date_breaks = "2 years", date_labels = "%Y") +
   labs(
-    title = "Trayectoria de recuperación del tráfico aéreo (Base 100: 2019 Q4)",
-    subtitle = "La línea discontinua marca el nivel anterior a la pandemia (100)",
+    title = "Trayectoria de recuperación del tráfico aéreo (Base 100: 2019 T4 = 100)",
     x = "Año",
-    y = "Índice (2019 Q4 = 100)",
-    caption = "Fuente: Eurostat (avia_paoc)"
+    y = "Índice relativo (2019 T4 = 100)"
   ) +
-  theme_bw(base_size = 12) +
+  theme_bw(base_size = 11) +
   theme(plot.title = element_text(face = "bold"))
 
-ggplotly(p_indice, tooltip = "text")
+ggplotly(p_indice, tooltip = "text") |>
+  plotly::layout(showlegend = FALSE)
 ```
 
-**Comentario:**
-1. **Caída interanual:** En el segundo trimestre de 2020 el tráfico colapsó de manera casi total en todos los países respecto a 2019 Q2: España sufrió una caída del 98.5 % (pasando de 62.95 M a apenas 926 mil pasajeros), Italia del 97.8 %, Portugal del 97.5 %, Francia del 97.2 %, Grecia del 96.8 % y Alemania del 96.7 %.
-2. **Trayectoria de recuperación:** El gráfico Base 100 muestra ritmos de salida muy dispares. Los destinos del sur (España, Portugal y Grecia) superaron el nivel 100 ya en 2022 y alcanzaron picos entre el 120 % y el 140 % en 2023-2024. Por contra, Alemania y Francia se han mantenido más lentas en su recuperación, situándose en torno al 90-95 % de su nivel base. Aunque los datos de tráfico no permiten identificar directamente las causas de estas diferencias, reflejan pautas de demanda muy distintas entre regiones.
+1. **Magnitud del desplome en 2020 T2:** La paralización fue prácticamente total y homogénea en toda Europa respecto a 2019 T2: España retrocedió un **98,5 %** (de 62,95 millones a 926 mil pasajeros), Italia un 97,8 %, Portugal un 97,5 %, Francia un 97,2 %, Grecia un 96,8 % y Alemania un 96,7 %.
+2. **Dos velocidades en la recuperación:** Los mercados receptores del sur de Europa (España, Portugal, Grecia e Italia) rebasaron la cota 100 ya en 2022 y alcanzaron máximos superiores al 120–140 % en los veranos de 2023 y 2024. En cambio, Alemania y Francia han mantenido una trayectoria mucho más contenida, permaneciendo ligeramente por debajo o en el entorno de sus registros previos a 2020.
 
-### Estacionalidad trimestral en los principales mercados
+### El pulso estival de la demanda aérea en los grandes mercados europeos
 
-> **Pregunta analítica:** ¿Cómo varía la intensidad del tráfico aéreo a lo largo de los cuatro trimestres del año entre los principales países de Europa?
+Para comparar el peso de cada estación del año entre los ocho mercados con mayor tráfico de la Unión Europea, calculamos la media trimestral de pasajeros en el periodo 2021–2024 y la representamos en un mapa de calor:
 
-Para comparar la estacionalidad entre los principales mercados, analizamos el promedio trimestral de pasajeros entre 2021 y 2024 mediante un mapa de calor:
-
-```{r heatmap-estacionalidad, fig.cap="Figura 5. Mapa de calor de la intensidad estacional media (millones de pasajeros) entre 2021 y 2024."}
-top_8 <- c("ES", "DE", "FR", "IT", "PT", "EL", "NL", "PL")
-nombres_top8 <- c(
-  "ES" = "España", "DE" = "Alemania", "FR" = "Francia", "IT" = "Italia",
-  "PT" = "Portugal", "EL" = "Grecia", "NL" = "Países Bajos", "PL" = "Polonia"
-)
+```{r heatmap-estacionalidad, fig.width=9, fig.height=5.2, fig.cap="Figura 6. Mapa de calor del promedio trimestral de pasajeros (en millones) en ocho países europeos (2021-2024)."}
+orden_top8 <- c("España", "Alemania", "Francia", "Italia", "Países Bajos", "Grecia", "Portugal", "Polonia")
 
 hm_data <- vuelos_trim |>
-  filter(geo %in% top_8, year >= 2021, year <= 2024) |>
-  group_by(geo, trimestre_num) |>
+  filter(pais_nombre %in% orden_top8, year >= 2021, year <= 2024) |>
+  group_by(pais_nombre, trimestre_num) |>
   summarise(media_pasajeros = mean(values, na.rm = TRUE) / 1e6, .groups = "drop") |>
   mutate(
-    pais_nombre = factor(nombres_top8[geo], levels = rev(nombres_top8[top_8])),
+    pais_factor = factor(pais_nombre, levels = rev(orden_top8)),
     trimestre = factor(paste0("T", trimestre_num), levels = c("T1", "T2", "T3", "T4"))
   )
 
-p_hm <- ggplot(hm_data, aes(x = trimestre, y = pais_nombre, fill = media_pasajeros,
-                            text = paste0("País: ", pais_nombre, "<br>Trimestre: ", trimestre, "<br>Media: ", round(media_pasajeros, 2), " M"))) +
-  geom_tile(color = "white", linewidth = 0.5) +
+p_hm <- ggplot(
+  hm_data,
+  aes(
+    x = trimestre,
+    y = pais_factor,
+    fill = media_pasajeros,
+    text = paste0(
+      "<b>", pais_factor, "</b> · ", trimestre, "<br>",
+      "Promedio trimestral (2021-2024): ", format(round(media_pasajeros, 2), decimal.mark = ","), " M"
+    )
+  )
+) +
+  geom_tile(color = "white", linewidth = 0.6) +
   geom_text(aes(label = round(media_pasajeros, 1)), size = 3.5, color = "black") +
   scale_fill_distiller(palette = "YlOrRd", direction = 1, name = "Millones") +
   labs(
-    title = "Intensidad estacional media del tráfico aéreo (2021-2024)",
-    subtitle = "Millones de pasajeros por país y trimestre del año",
-    x = "Trimestre",
-    y = "País",
-    caption = "Fuente: Eurostat (avia_paoc)"
+    title = "Intensidad estacional media por país y trimestre (2021-2024)",
+    x = "Trimestre del año",
+    y = ""
   ) +
   theme_minimal(base_size = 12) +
   theme(
@@ -571,158 +616,142 @@ p_hm <- ggplot(hm_data, aes(x = trimestre, y = pais_nombre, fill = media_pasajer
 ggplotly(p_hm, tooltip = "text")
 ```
 
-**Comentario:** El mapa de calor ilustra que el tercer trimestre (T3, julio a septiembre) concentra los máximos anuales en todos los países, pero con intensidades variables. En España, la media trimestral pasa de 32.6 millones en invierno (T1) a 64.7 millones en verano (T3). En Grecia el perfil es todavía más extremo, multiplicándose casi por siete entre el invierno (4.0 M) y el verano (27.1 M). En cambio, en países como Alemania los tonos son más uniformes (de 23.7 M en T1 a 50.4 M en T3).
+El tercer trimestre (T3, julio a septiembre) concentra el pico anual en todos los países analizados, pero con contrastes estacionales muy distintos. En España el volumen medio se duplica desde los **32,6 millones** de invierno (T1) hasta los **64,7 millones** de verano (T3), y en Grecia se multiplica casi por siete (de 4,0 M en T1 a 27,1 M en T3), mientras que mercados centroeuropeos como Países Bajos o Francia mantienen un reparto algo más equilibrado entre trimestres.
 
-### Distribución continental y posición relativa de España
+### Desigualdad continental del tráfico aéreo y liderazgo de España
 
-> **Pregunta P3:** ¿Cómo se distribuye el número anual de pasajeros entre todos los países europeos y en qué posición de la distribución se sitúa España?
+> **Pregunta P3:** ¿Cómo se distribuye el volumen anual de pasajeros entre el conjunto de países europeos y qué lugar ocupa España dentro de esa distribución?
 
-Para estudiar la distribución completa de los 36 países europeos entre 2018 y 2024, combinamos un diagrama de cajas (`geom_boxplot`) con la dispersión de puntos reales mediante `geom_jitter()`, destacando a España con un punto rojo:
+Combinamos un diagrama de cajas anual entre 2018 y 2024 con la nube de puntos individuales de los 36 países (`geom_jitter()`), resaltando a España en rojo y aplicando `aedv_ocultar_atipicos_cajas()` para evitar que `ggplotly()` duplique los valores extremos:
 
-```{r boxplot-distribucion, fig.cap="Figura 6. Distribución del número de pasajeros anuales por país en Europa (2018-2024)."}
+```{r boxplot-distribucion, fig.width=9.5, fig.height=5.2, fig.cap="Figura 7. Distribución anual de pasajeros por país en Europa (2018-2024), con España destacada en rojo."}
 tb_box <- vuelos_anual |>
   filter(year >= 2018, year <= 2024, total_pasajeros > 0) |>
   mutate(year_factor = factor(year))
 
+set.seed(42)
 p_box <- ggplot(tb_box, aes(x = year_factor, y = total_pasajeros / 1e6)) +
   geom_boxplot(outlier.shape = NA, fill = "#F8F9FA", color = "#495057") +
-  geom_jitter(aes(text = paste0("País: ", geo, "<br>Año: ", year, "<br>Pasajeros: ", round(total_pasajeros / 1e6, 2), " M")),
-              shape = 16, position = position_jitter(0.2), color = "grey50", alpha = 0.6) +
-  geom_point(data = tb_box |> filter(geo == "ES"),
-             aes(text = paste0("España (ES)<br>Año: ", year, "<br>Pasajeros: ", round(total_pasajeros / 1e6, 2), " M")),
-             color = "red", size = 3.5) +
+  geom_jitter(
+    data = tb_box |> filter(geo != "ES"),
+    aes(text = paste0(
+      "<b>", pais_nombre, "</b> (", year, ")<br>",
+      "Pasajeros anuales: ", format(round(total_pasajeros / 1e6, 2), decimal.mark = ","), " M"
+    )),
+    shape = 16,
+    position = position_jitter(width = 0.18, height = 0),
+    color = "grey45",
+    alpha = 0.65
+  ) +
+  geom_point(
+    data = tb_box |> filter(geo == "ES"),
+    aes(text = paste0(
+      "<b>España</b> (", year, ")<br>",
+      "Pasajeros anuales: ", format(round(total_pasajeros / 1e6, 2), decimal.mark = ","), " M"
+    )),
+    color = "#D9534F",
+    size = 3.6
+  ) +
   scale_y_continuous(labels = scales::comma_format(suffix = " M")) +
   labs(
-    title = "Distribución anual de pasajeros aéreos en Europa (2018-2024)",
-    subtitle = "Cada punto gris representa a un país; el punto rojo resalta la posición de España",
+    title = "Distribución anual de pasajeros aéreos por país en Europa (2018-2024)",
     x = "Año",
-    y = "Pasajeros anuales (Millones)",
-    caption = "Fuente: Eurostat (avia_paoc)"
+    y = "Millones de pasajeros anuales"
   ) +
   theme_minimal(base_size = 12) +
   theme(plot.title = element_text(face = "bold"))
 
-ggplotly(p_box, tooltip = "text")
+ggplotly(p_box, tooltip = "text") |>
+  aedv_ocultar_atipicos_cajas()
 ```
 
-**Comentario:** La distribución continental es marcadamente asimétrica hacia la derecha: la mitad de los países europeos mueve menos de 17 millones de pasajeros al año (la mediana en 2023 se sitúa en 16.7 millones). España se sitúa año tras año en el extremo superior de la distribución, alcanzando 236.5 millones en 2023 como el valor más alto de Europa. Se aprecia asimismo el hundimiento general de toda la distribución en 2020 y su progresiva recuperación posterior.
+La distribución europea presenta una fuerte asimetría positiva: la mitad de los países registra menos de 17 millones de pasajeros anuales (mediana de **16,7 millones** en 2023), mientras que un reducido grupo de grandes mercados se sitúa muy por encima del tercer cuartil. España encabeza la distribución en todos los años recientes, alcanzando **236,5 millones** en 2023 y superando los **260,1 millones** en 2024.
 
 ## Modelado
 
-### Análisis multivariante de atributos: correlación y componentes principales (PCA)
+### Estructura espacial y perfiles de demanda aérea en Europa
 
-Antes de abordar el modelado temporal de la serie de España, analizamos la estructura multivariante del transporte aéreo europeo para el conjunto de los 35 países con registros consolidados en 2023. Evaluamos de manera conjunta los cuatro atributos combinados per cápita definidos en la fase de preparación:
-1. **Pasajeros totales per cápita** (`Pasajeros_Total`): volumen global anual por habitante.
-2. **Pasajeros internacionales per cápita** (`Pasajeros_Intl`): intensidad de conectividad exterior.
-3. **Pasajeros nacionales per cápita** (`Pasajeros_Nat`): movilidad interior y vertebración insular.
-4. **Vuelos comerciales por cada 1.000 habitantes** (`Vuelos_Operaciones`): densidad de operaciones comerciales.
+Antes de modelar la serie temporal de España, analizamos conjuntamente los cuatro indicadores aéreos por habitante en los 35 territorios europeos con censo consolidado en 2023 (34 países más la referencia de la UE-27):
+
+1. **Pasajeros totales** (pasajeros anuales a bordo por habitante).
+2. **Pasajeros internacionales** (pasajeros anuales internacionales por habitante).
+3. **Pasajeros nacionales** (pasajeros anuales en rutas interiores por habitante).
+4. **Vuelos comerciales** (operaciones comerciales anuales por cada 1.000 habitantes).
 
 ```{r preparacion-pca}
-# 1. Agrupación y normalización per cápita para el año 2023 completo
-vuelos_2023_pca <- vuelos |>
-  filter(
-    freq == "Q",
-    year(TIME_PERIOD) == 2023,
-    schedule == "TOTAL",
-    (unit == "PAS" & tra_meas == "PAS_BRD" & tra_cov %in% c("TOTAL", "INTL", "NAT")) |
-    (unit == "FLIGHT" & tra_meas == "CAF_PAS" & tra_cov == "TOTAL")
-  ) |>
+vuelos_2023_pca <- vuelos_comb |>
+  filter(year == 2023, !is.na(valor_pc), !geo %in% c("EU27_2007", "EU28")) |>
   mutate(
-    atributo = case_when(
-      unit == "PAS" & tra_cov == "TOTAL" ~ "Pasajeros_Total",
-      unit == "PAS" & tra_cov == "INTL"  ~ "Pasajeros_Intl",
-      unit == "PAS" & tra_cov == "NAT"   ~ "Pasajeros_Nat",
-      unit == "FLIGHT" & tra_cov == "TOTAL" ~ "Vuelos_Operaciones"
+    indicador = case_when(
+      unit == "PAS" & tra_cov == "TOTAL"    ~ "Pasajeros totales",
+      unit == "PAS" & tra_cov == "INTL"     ~ "Pasajeros internacionales",
+      unit == "PAS" & tra_cov == "NAT"      ~ "Pasajeros nacionales",
+      unit == "FLIGHT" & tra_cov == "TOTAL" ~ "Vuelos comerciales"
     )
   ) |>
-  group_by(geo, atributo) |>
-  summarise(valor_anual = sum(values, na.rm = TRUE), .groups = "drop") |>
-  left_join(pob |> filter(year == 2023), by = "geo") |>
-  filter(!is.na(poblacion), poblacion > 0) |>
-  mutate(
-    valor_pc = if_else(
-      atributo == "Vuelos_Operaciones",
-      (valor_anual / poblacion) * 1000,
-      valor_anual / poblacion
-    )
-  )
+  group_by(pais_nombre, indicador) |>
+  summarise(valor_anual_pc = sum(valor_pc, na.rm = TRUE), .groups = "drop")
 
-# 2. Construcción de la matriz multivariante (35 países x 4 atributos)
 tabla_pca <- vuelos_2023_pca |>
-  select(geo, atributo, valor_pc) |>
-  pivot_wider(names_from = atributo, values_from = valor_pc) |>
+  pivot_wider(names_from = indicador, values_from = valor_anual_pc) |>
+  select(pais_nombre, `Pasajeros totales`, `Pasajeros internacionales`, `Pasajeros nacionales`, `Vuelos comerciales`) |>
   drop_na()
 
-mat_pca <- tabla_pca |> select(-geo) |> as.matrix()
-rownames(mat_pca) <- tabla_pca$geo
+mat_pca <- tabla_pca |> select(-pais_nombre) |> as.matrix()
+rownames(mat_pca) <- tabla_pca$pais_nombre
 ```
 
-#### Matriz de correlación lineal entre atributos
+#### Relación entre conectividad exterior, movilidad interior y oferta de vuelos
 
-Calculamos la matriz de correlación entre los cuatro indicadores per cápita y la visualizamos de forma interactiva con la función oficial `aedv_matriz_correlacion()`:
+Calculamos las correlaciones lineales entre los cuatro indicadores por habitante y las representamos con `aedv_matriz_correlacion()`:
 
-```{r matriz-correlacion, fig.cap="Figura 7. Matriz de correlación interactiva entre indicadores aéreos per cápita en Europa (2023)."}
+```{r matriz-correlacion, fig.width=8, fig.height=5, fig.cap="Figura 8. Relación lineal entre los cuatro indicadores aéreos por habitante en Europa (2023)."}
 M_cor <- cor(mat_pca)
-aedv_matriz_correlacion(M_cor, title = "Matriz de correlación: indicadores per cápita (2023)")
+aedv_matriz_correlacion(M_cor, title = "Relación entre indicadores aéreos por habitante (2023)")
 ```
 
-**Comentario:**
-1. **Predominio internacional ($r = 0.99$):** La correlación entre `Pasajeros_Total` y `Pasajeros_Intl` es prácticamente unitaria ($r = 0.992$), confirmando que en Europa el tráfico transfronterizo es el componente predominante del volumen aéreo.
-2. **Proporcionalidad operativa ($r = 0.97 - 0.98$):** El número de operaciones comerciales por 1.000 habitantes correlaciona estrechamente con el volumen de pasajeros per cápita, reflejando un dimensionamiento eficiente de la oferta de vuelos respecto a la demanda ciudadana.
-3. **Autonomía del tráfico interior ($r = 0.13 - 0.32$):** Los `Pasajeros_Nat` presentan una correlación muy débil con los demás indicadores. El transporte aéreo doméstico responde a determinantes geográficos particulares (archipiélagos, orografía compleja o grandes distancias) y no al atractivo turístico internacional.
+1. **Peso dominante del tráfico exterior ($r = 0,99$):** La correlación entre `Pasajeros totales` y `Pasajeros internacionales` alcanza $r = 0,992$, lo que muestra que en la mayoría de países europeos el volumen aéreo depende sobre todo de los enlaces internacionales.
+2. **Ajuste entre vuelos y viajeros ($r = 0,97 - 0,98$):** Las operaciones comerciales por cada 1.000 habitantes guardan una relación casi directa con el volumen de pasajeros por habitante.
+3. **Independencia del tráfico doméstico ($r = 0,13 - 0,32$):** Los `Pasajeros nacionales` apenas guardan correlación lineal con el resto de indicadores, ya que responden a factores geográficos propios (insularidad, relieve montañoso o extensión territorial) y no al tamaño del turismo exterior.
 
-#### Reducción de la dimensionalidad: Varianza explicada por PCA
+#### Posicionamiento de España y de los países europeos según su especialización aérea
 
-Aplicamos Análisis de Componentes Principales (`prcomp` con `scale. = TRUE`, estandarizando los atributos a varianza unitaria). Evaluamos el porcentaje de varianza capturado mediante `aedv_pca_varianza_grafico()`:
+Proyectamos conjuntamente los países y los indicadores sobre las dos primeras componentes principales mediante `aedv_pca_biplot(..., dinamico = TRUE)`, destacando a **España** y a la **UE-27**:
 
-```{r pca-varianza, fig.cap="Figura 8. Porcentaje de varianza explicada por cada componente principal."}
+```{r pca-biplot, fig.width=9.5, fig.height=6, fig.cap="Figura 9. Posición relativa de los países europeos según su intensidad aérea exterior e interior (2023)."}
 pca_res <- prcomp(mat_pca, scale. = TRUE)
-p_var <- aedv_pca_varianza_grafico(pca_res, titulo = "Varianza explicada por componente principal")
-ggplotly(p_var)
-```
-
-**Comentario:** Las dos primeras componentes principales sintetizan el **99.4 %** de la variabilidad total del sistema (PC1 explica el **75.9 %** y PC2 el **23.5 %**). La pérdida de información al proyectar los datos en el plano bidimensional es de apenas un 0.6 %, lo que permite un diagnóstico riguroso de la posición de cada territorio.
-
-#### Biplot interactivo y mapa factorial
-
-Representamos el Biplot dinámico mediante la función oficial `aedv_pca_biplot(..., dinamico = TRUE)`, destacando con un círculo rojo a España (`ES`) y al agregado de la Unión Europea (`EU27_2020`):
-
-```{r pca-biplot, fig.cap="Figura 9. Biplot interactivo PCA del transporte aéreo europeo per cápita (2023)."}
 aedv_pca_biplot(
   pca_res,
-  resaltar = c("ES", "EU27_2020"),
-  titulo = "Biplot PCA: Intensidad aérea per cápita en Europa (2023)",
+  resaltar = c("España", "UE-27"),
+  titulo = "Especialización aérea por habitante en Europa (2023)",
+  porcentaje_rotulos = 75,
   dinamico = TRUE
 )
 ```
 
-**Interpretación de loadings y posiciones espaciales:**
-1. **Eje horizontal (PC1 - Intensidad aérea per cápita):** Las variables `Pasajeros_Total`, `Pasajeros_Intl` y `Vuelos_Operaciones` cargan de manera idéntica y fuertemente positiva (+0.56 cada una). Los territorios situados a la derecha del plano presentan una intensísima dependencia del transporte aéreo por habitante: destacan de forma sobresaliente economías insulares con alta recepción turística y reducida base censal, como **Islandia (IS, PC1 = +7.03)**, **Malta (MT, PC1 = +3.77)** y **Chipre (CY, PC1 = +2.96)**.
-2. **Eje vertical (PC2 - Especialización nacional frente a internacional):** La variable `Pasajeros_Nat` se alinea casi exclusivamente con este eje, con una carga fuertemente negativa (-0.97). Los países situados en el cuadrante inferior se distinguen por una densidad insólita de tráfico interior. El ejemplo más notable es **Noruega (NO, PC2 = -4.59)**, donde la orografía de fiordos y las grandes distancias polares obligan al uso regular del avión doméstico.
-3. **Posición de España y UE-27:** España (`ES`) se sitúa en el cuadrante inferior derecho con **PC1 = +0.31** y **PC2 = -1.25**. Supera la media europea en intensidad per cápita global y se desvía hacia el cuadrante inferior por el notable peso de sus conexiones aéreas interiores (especialmente interinsulares y peninsulares con Canarias y Baleares). La media europea (`EU27_2020`) se localiza en torno al origen del espacio factorial (PC1 = -0.58, PC2 = +0.44).
+1. **Primera componente (PC1 — Intensidad aérea global y turística):** `Pasajeros totales`, `Pasajeros internacionales` y `Vuelos comerciales` cargan con el mismo peso positivo (+0,56). En el extremo derecho destacan economías insulares con gran recepción turística respecto a su población, como **Islandia** (PC1 = +7,03), **Malta** (PC1 = +3,77) y **Chipre** (PC1 = +2,96).
+2. **Segunda componente (PC2 — Peso del transporte aéreo interior):** `Pasajeros nacionales` define casi en solitario este eje (carga de −0,97). En la parte inferior sobresale **Noruega** (PC2 = −4,59), donde los fiordos y las grandes distancias septentrionales hacen cotidiano el avión doméstico.
+3. **Posición de España frente a la UE-27:** **España** se ubica en el cuadrante inferior derecho (PC1 = +0,31; PC2 = −1,25), combinando una intensidad internacional superior a la media europea (**UE-27**: PC1 = −0,58; PC2 = +0,44) con un tráfico interior muy relevante por la conexión aérea con Canarias y Baleares.
 
-### Patrón estacional del tráfico aéreo en España
+### Regularidad anual del tráfico aéreo en España y tratamiento de 2020–2021
 
-Para modelar la serie temporal con las herramientas del curso (`fpp3`), preparamos la serie trimestral de pasajeros de España desde 2005 hasta 2024 y la convertimos en un objeto `tsibble` con índice `fecha`. Comprobamos con `has_gaps()` que no existan fechas ausentes y examinamos los perfiles anuales mediante `gg_season()`:
+Construimos la serie trimestral regular (`tsibble`) de pasajeros a bordo en España entre 2005 y 2024, comprobamos con `has_gaps()` que no falte ningún trimestre y superponemos las curvas anuales con `gg_season()`:
 
-```{r tsibble-creacion, fig.cap="Figura 10. Gráfico estacional de pasajeros en España (2005-2024) con gg_season."}
+```{r tsibble-creacion, fig.width=9.5, fig.height=5, fig.cap="Figura 10. Curvas trimestrales superpuestas de pasajeros aéreos en España por año (2005-2024)."}
 ts_espana <- vuelos_trim |>
   filter(geo == "ES", year >= 2005, year <= 2024) |>
   transmute(fecha = fecha_trim, pasajeros = values) |>
   as_tsibble(index = fecha)
 
-# Verificamos si la serie tiene huecos temporales
 tiene_huecos <- has_gaps(ts_espana)$.gaps
-cat("¿Tiene la serie temporal huecos o fechas ausentes?:", tiene_huecos, "\n")
+stopifnot(!tiene_huecos)
 
-# Gráfico estacional interactivo (fpp3 + plotly)
 p_season <- gg_season(ts_espana, pasajeros, period = "year") +
   scale_y_continuous(labels = scales::comma_format(scale = 1e-6, suffix = " M")) +
   labs(
-    title = "Perfiles estacionales de pasajeros en España (2005-2024)",
-    subtitle = "Evolución trimestral por año superpuesta",
-    x = "Trimestre",
-    y = "Pasajeros (Millones)"
+    title = "Perfil estacional trimestral del pasaje aéreo en España (2005-2024)",
+    x = "Trimestre del año",
+    y = "Millones de pasajeros"
   ) +
   theme_minimal(base_size = 12) +
   theme(plot.title = element_text(face = "bold"))
@@ -730,180 +759,180 @@ p_season <- gg_season(ts_espana, pasajeros, period = "year") +
 ggplotly(p_season)
 ```
 
-**Comentario:** El gráfico `gg_season()` evidencia la notable regularidad del patrón turístico: salvo el anómalo año 2020, todas las curvas anuales comparten la misma forma, con un ascenso continuado desde el invierno (T1) hasta el pico de verano (T3) y un posterior descenso en otoño (T4).
+Salvo el desplome excepcional de 2020 y la transición de 2021, todos los años repiten la misma forma estacional: mínimo invernal en T1, subida primaveral en T2, techo veraniego en T3 y repliegue otoñal en T4.
 
-**Tratamiento del periodo COVID-19 para el modelado:**
-Tal y como se establece en la asignatura para series temporales con shocks externos extremos (Sección 5.14 del libro), si no se corrigen los trimestres del confinamiento la distorsión rompe los modelos y arruina los supuestos de los residuos. Por ello, extraemos los ocho trimestres afectados por la pandemia (2020 Q1 a 2021 Q4) generando los huecos con `fill_gaps()` y reconstruimos la trayectoria regular de la serie mediante interpolación con un modelo ARIMA:
+Siguiendo el procedimiento de la asignatura para series con perturbaciones puntuales extremas, sustituimos el tramo `2020 Q1`–`2021 Q4` por huecos explícitos mediante `fill_gaps()` y los interpolamos con un modelo ARIMA sobre la propia serie para no distorsionar la estimación de los parámetros estacionales ni de la tendencia:
 
 ```{r tratamiento-covid}
-# 1. Creamos los huecos en el tramo de la pandemia (2020 Q1 - 2021 Q4)
 ts_espana_sin_covid <- ts_espana |>
   filter(fecha < yearquarter("2020 Q1") | fecha > yearquarter("2021 Q4")) |>
   fill_gaps()
 
-# 2. Rellenamos los huecos mediante interpolación ARIMA
 ts_espana_limpia <- ts_espana_sin_covid |>
   model(ARIMA(pasajeros)) |>
   interpolate(ts_espana_sin_covid)
 ```
 
-### Análisis de la tendencia y ciclo estacional
+### Tendencia de fondo y amplitud del ciclo veraniego en España
 
-> **Pregunta P4:** ¿Cómo varía el tráfico de pasajeros en España a lo largo de los cuatro trimestres del año y cómo se comporta su tendencia tras aislar la componente estacional con el método STL robusto?
+> **Pregunta P4:** ¿Cómo varía el tráfico de pasajeros en España a lo largo de los cuatro trimestres del año y cómo evoluciona su tendencia de fondo al aislar la estacionalidad?
 
-Aplicamos el método **STL** (*Seasonal and Trend decomposition using Loess*) sobre la serie corregida para separar la tendencia ($L_t$), la estacionalidad ($S_t$, periodo 4) y el resto o *remainder* ($R_t$), empleando la opción `robust = TRUE`:
+Separamos la serie interpolada en tendencia suave, componente estacional trimestral y resto (*remainder*) con `STL(..., robust = TRUE)`:
 
-```{r stl-descomposicion, fig.cap="Figura 11. Descomposición STL robusta y evolución temporal de su remainder en España (2005-2024)."}
+```{r stl-descomposicion, fig.width=9.5, fig.height=6, fig.cap="Figura 11. Separación de tendencia, ciclo estacional trimestral y componente residual en España (2005-2024)."}
 fit_stl <- ts_espana_limpia |>
   model(stl = STL(pasajeros ~ season(period = 4), robust = TRUE))
 
 comp_stl <- components(fit_stl)
 
-# Gráfico multipanel interactivo de componentes STL
 p_stl <- autoplot(comp_stl) +
+  scale_y_continuous(labels = scales::comma_format(scale = 1e-6, suffix = " M")) +
   labs(
-    title = "Descomposición STL robusta del tráfico aéreo en España",
-    subtitle = "Separación en datos observados, tendencia Loess, ciclo estacional y remainder",
+    title = "Tendencia y estacionalidad trimestral del tráfico aéreo en España (2005-2024)",
     x = "Trimestre"
   ) +
   theme_minimal(base_size = 12) +
   theme(plot.title = element_text(face = "bold"))
 
-# Gráfico interactivo del remainder con referencia en cero
-p_rem <- comp_stl |>
-  ggplot(aes(x = as.Date(fecha), y = remainder)) +
-  geom_line(color = "steelblue") +
-  geom_hline(yintercept = 0, linetype = "dashed", color = "red") +
-  scale_y_continuous(labels = scales::comma_format(scale = 1e-6, suffix = " M")) +
-  labs(
-    title = "Remainder de la descomposición STL",
-    subtitle = "Pasajeros trimestrales en España (2005-2024)",
-    x = "",
-    y = "Remainder (Millones de pasajeros)"
-  ) +
-  theme_minimal(base_size = 12) +
-  theme(plot.title = element_text(face = "bold"))
-
 ggplotly(p_stl)
-ggplotly(p_rem)
 ```
 
-**Comentario:** La descomposición aísla con nitidez el ciclo estacional español: en verano (T3) la serie suma sistemáticamente entre 12 y 16 millones de pasajeros por encima de la tendencia, mientras que en invierno (T1) resta unos 10 millones. La tendencia Loess muestra un crecimiento sólido y sostenido que se recupera con fuerza tras la pandemia, superando en 2023 y 2024 los máximos históricos anteriores. En el gráfico del *remainder*, los residuos oscilan de forma estable alrededor del cero.
+La componente estacional suma entre **12 y 16 millones de pasajeros** por encima de la tendencia en cada tercer trimestre (T3) y resta alrededor de **10 millones** en el primer trimestre (T1). Por su parte, la tendencia suave recoge el estancamiento tras la crisis financiera de 2008–2013 y la fuerte senda expansiva posterior, que lleva a batir máximos históricos en 2023 y 2024.
 
-### Modelado predictivo con ARIMA estacional
+### ¿Seguirá creciendo el tráfico aéreo en España en los próximos dos años?
 
-Ajustamos un modelo ARIMA estacional sobre la serie corregida mediante la función de la asignatura `aedv_prediccion_arima()`, proyectando a 8 trimestres vista ($h = 8$, dos años completos), e inspeccionamos la estructura del modelo y sus coeficientes con `aedv_modelo()`:
+Ajustamos el modelo estacional sobre la serie trimestral española con `aedv_prediccion_arima()` proyectando ocho trimestres vista ($h = 8$, años 2025 y 2026) y consultamos su especificación y parámetros estimados mediante `aedv_modelo()`:
 
 ```{r arima-ajuste}
-# Estimación del modelo ARIMA y predicción a 8 trimestres
 res_pred_arima <- aedv_prediccion_arima(ts_espana_limpia, h = 8)
-
-# Parámetros y coeficientes estimados
 mod_info <- aedv_modelo(res_pred_arima)
 
 mod_info$coeficientes |>
   gt() |>
   tab_header(
-    title = paste("Coeficientes del modelo", mod_info$descripcion),
-    subtitle = "Estimación automática por máxima verosimilitud (criterio AICc)"
+    title = paste("Parámetros estimados para la serie de España:", mod_info$descripcion),
+    subtitle = "Selección automática mediante criterio AICc"
   ) |>
   fmt_number(columns = c(Estimación, `Error típico`), decimals = 3) |>
   fmt_scientific(columns = `p-valor`, decimals = 2)
 ```
 
-El algoritmo selecciona automáticamente un modelo $\text{ARIMA}(1,0,3)(0,1,0)[4]$:
-* Parte regular: orden autorregresivo $p = 1$, sin diferenciación ordinaria ($d = 0$) y orden de media móvil $q = 3$. Los coeficientes son $\phi_1 = 0.692$, $\theta_1 = 0.446$, $\theta_2 = 0.402$ y $\theta_3 = 0.494$, todos ellos estadísticamente significativos ($p < 0.001$).
-* Parte estacional: periodo $m = 4$ trimestres, con una diferenciación estacional $D = 1$ ($(1 - B^4)$) y sin retardos autorregresivos ni de media móvil estacional ($P = 0$, $Q = 0$).
+El ajuste selecciona la estructura $\text{ARIMA}(1,0,3)(0,1,0)[4]$, con diferenciación estacional de orden $D = 1$ (periodo trimestral $m = 4$), un término autorregresivo $\phi_1 = 0,692$ y tres medias móviles regulares ($\theta_1 = 0,446$, $\theta_2 = 0,402$, $\theta_3 = 0,494$), todos estadísticamente significativos ($p < 0,001$).
 
-### Proyección temporal a 8 trimestres: ARIMA frente a STL + ARIMA
+Contrastamos esta predicción con la obtenida mediante `aedv_prediccion_stl_arima()`, que proyecta con ARIMA la tendencia suave de STL y replica el último ciclo estacional observado, representándolas de forma interactiva con `aedv_dibujar_arima_dinamico()` y `aedv_dibujar_stl_arima_dinamico()`:
 
-Comparamos la predicción directa del ARIMA con la obtenida combinando STL y ARIMA mediante `aedv_prediccion_stl_arima()`, técnica que modela con ARIMA únicamente la componente de tendencia de la descomposición STL y le suma el último patrón estacional repetido:
-
-```{r predicciones-comparativa, fig.cap="Figura 12. Predicciones a 8 trimestres del tráfico aéreo en España: ARIMA directo frente a STL + ARIMA."}
-# Predicción combinando STL y ARIMA a 8 trimestres
-res_pred_stl <- aedv_prediccion_stl_arima(ts_espana_limpia, h = 8)
-
-# Dibujamos ambas predicciones de forma interactiva con plotly
-g_pred_arima <- aedv_dibujar_arima(
-  res_pred_arima |> filter(fecha >= yearquarter("2016 Q1")),
-  titulo = paste("Predicción ARIMA directa -", mod_info$descripcion),
+```{r prediccion-arima-dinamica, fig.width=9.5, fig.height=5, fig.cap="Figura 12. Pronóstico trimestral a dos años vista en España con el modelo ARIMA estacional (2016-2026)."}
+tramo_arima_vista <- res_pred_arima |> filter(fecha >= yearquarter("2016 Q1"))
+aedv_dibujar_arima_dinamico(
+  tramo_arima_vista,
+  titulo = paste("Pronóstico en España con", mod_info$descripcion),
   y_lab = "Pasajeros trimestrales"
 )
-
-g_pred_stl <- aedv_dibujar_stl_arima(
-  res_pred_stl |> filter(fecha >= yearquarter("2016 Q1")),
-  titulo = "Predicción combinada STL + ARIMA",
-  y_lab = "Pasajeros trimestrales"
-)
-
-ggplotly(g_pred_arima)
-ggplotly(g_pred_stl)
 ```
 
-**Comentario:** Ambos modelos anticipan la continuación del crecimiento en 2025 y 2026, proyectando picos estivales (Q3) que superarán los 83-85 millones de pasajeros trimestrales en España (alcanzando 83.4 M en 2025 y 85.3 M en 2026 con STL + ARIMA). La predicción combinada STL + ARIMA reproduce con exactitud la forma del ciclo estacional sobre la tendencia Loess extrapolada, mientras que el ARIMA directo estima la trayectoria de manera paramétrica. En ambos casos, las bandas de confianza al 95 % se ensanchan a medida que aumenta el horizonte temporal, reflejando la acumulación progresiva de incertidumbre.
+```{r prediccion-stl-dinamica, fig.width=9.5, fig.height=5, fig.cap="Figura 13. Pronóstico trimestral a dos años vista en España combinando descomposición STL y ARIMA (2016-2026)."}
+res_pred_stl <- aedv_prediccion_stl_arima(ts_espana_limpia, h = 8)
+tramo_stl_vista <- res_pred_stl |> filter(fecha >= yearquarter("2016 Q1"))
+tendencia_stl_vista <- aedv_tendencia(res_pred_stl) |> filter(fecha >= yearquarter("2016 Q1"))
+
+aedv_dibujar_stl_arima_dinamico(
+  tramo_stl_vista,
+  titulo = "Pronóstico en España combinando tendencia STL y ARIMA",
+  y_lab = "Pasajeros trimestrales",
+  tendencia = tendencia_stl_vista
+)
+```
+
+Ambos métodos apuntan a la continuidad del crecimiento durante 2025 y 2026, proyectando techos estivales de **83 a 85 millones de pasajeros trimestrales** en España (83,4 millones en 2025 T3 y 85,3 millones en 2026 T3 con STL + ARIMA), acompañados de intervalos al 95 % cuya amplitud se abre progresivamente conforme avanza el horizonte de predicción.
 
 ## Evaluación
 
-### Diagnóstico de residuos de los modelos
+### Validez estadística de los modelos temporales de España
 
-Para evaluar la validez estadística de los modelos ajustados, analizamos si sus residuos cumplen las propiedades de ruido blanco (media cero, ausencia de autocorrelación, varianza constante y normalidad).
+Comprobamos si los errores de ajuste se comportan como ruido blanco (media cero, ausencia de autocorrelación, normalidad y varianza constante) empleando `aedv_residuos()`, `aedv_tests_residuos()` y `aedv_tabla_tests()`.
 
-#### Residuos del modelo ARIMA estacional
+#### Comportamiento de los residuos del ajuste estacional
 
-Obtenemos los residuos directamente mediante la función oficial del curso `aedv_residuos()` incorporada en `utilidades.R`. Representamos gráficamente su evolución temporal con una línea horizontal de referencia en el cero y aplicamos la tabla oficial con los cuatro contrastes estadísticos del curso (`aedv_tests_residuos()` y `aedv_tabla_tests()`):
-
-```{r diagnostico-residuos, fig.cap="Figura 13. Evolución temporal interactiva de los residuos del modelo ARIMA y contrastes estadísticos oficiales."}
-# Residuos oficiales del modelo ARIMA
+```{r diagnostico-residuos, fig.width=9.5, fig.height=4.5, fig.cap="Figura 14. Evolución temporal de los residuos del modelo ARIMA estacional en España con referencia en cero."}
 residuos_arima <- aedv_residuos(res_pred_arima)
 
-# Gráfico temporal interactivo del residuo con referencia en cero
 p_res <- residuos_arima |>
-  ggplot(aes(x = as.Date(fecha), y = residuo)) +
+  mutate(etiqueta_trim = format(fecha, "%Y T%q")) |>
+  ggplot(aes(
+    x = as.Date(fecha),
+    y = residuo,
+    group = 1,
+    text = paste0(
+      "<b>", etiqueta_trim, "</b><br>",
+      "Residuo: ", format(round(residuo / 1e6, 2), decimal.mark = ","), " M pasajeros"
+    )
+  )) +
   geom_line(color = "steelblue") +
   geom_hline(yintercept = 0, linetype = "dashed", color = "red") +
   scale_y_continuous(labels = scales::comma_format(scale = 1e-6, suffix = " M")) +
   labs(
-    title = "Residuos del modelo ARIMA estacional",
-    subtitle = "Evolución temporal del residuo en el tramo observado",
-    x = "",
-    y = "Residuo (Millones de pasajeros)"
+    title = "Residuos del ajuste sobre el pasaje aéreo trimestral en España",
+    x = "Año",
+    y = "Residuo (millones de pasajeros)"
   ) +
   theme_minimal(base_size = 12) +
   theme(plot.title = element_text(face = "bold"))
 
-ggplotly(p_res)
-
-# Contrastes formales de ruido blanco presentados en tabla semáforo
-tests_arima <- aedv_tests_residuos(residuos_arima$residuo, residuos_arima$fecha)
-aedv_tabla_tests(tests_arima, titulo = "Diagnóstico de residuos del modelo ARIMA")
+ggplotly(p_res, tooltip = "text")
 ```
 
-#### Remainder de la descomposición STL
+```{r tabla-tests-arima}
+tests_arima <- aedv_tests_residuos(residuos_arima$residuo, residuos_arima$fecha)
+aedv_tabla_tests(tests_arima, titulo = "Contrastes de ruido blanco sobre los residuos del modelo ARIMA")
+```
 
-Comprobamos igualmente las propiedades estadísticas del componente residual (*remainder*) de la descomposición STL robusta:
+#### Comportamiento de la componente residual de la descomposición
+
+Representamos igualmente el *remainder* de la descomposición STL frente al tiempo con referencia en cero y evaluamos sus cuatro propiedades estadísticas:
+
+```{r remainder-stl-grafico, fig.width=9.5, fig.height=4.5, fig.cap="Figura 15. Evolución temporal del remainder de la descomposición STL en España (2005-2024)."}
+p_rem <- comp_stl |>
+  as_tibble() |>
+  mutate(etiqueta_trim = format(fecha, "%Y T%q")) |>
+  ggplot(aes(
+    x = as.Date(fecha),
+    y = remainder,
+    group = 1,
+    text = paste0(
+      "<b>", etiqueta_trim, "</b><br>",
+      "Remainder STL: ", format(round(remainder / 1e6, 2), decimal.mark = ","), " M pasajeros"
+    )
+  )) +
+  geom_line(color = "steelblue") +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "red") +
+  scale_y_continuous(labels = scales::comma_format(scale = 1e-6, suffix = " M")) +
+  labs(
+    title = "Componente residual (remainder) de la descomposición STL en España",
+    x = "Año",
+    y = "Remainder (millones de pasajeros)"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(plot.title = element_text(face = "bold"))
+
+ggplotly(p_rem, tooltip = "text")
+```
 
 ```{r tests-stl-evaluacion}
 tests_stl <- aedv_tests_residuos(comp_stl$remainder, comp_stl$fecha)
-aedv_tabla_tests(tests_stl, titulo = "Diagnóstico del remainder de la descomposición STL")
+aedv_tabla_tests(tests_stl, titulo = "Contrastes de ruido blanco sobre el remainder de STL")
 ```
 
-#### Discusión sobre los residuos y transformaciones previas
+#### Valoración de supuestos, escala de la serie y elección entre métodos
 
-A partir de las tablas de contraste y los gráficos de diagnóstico, evaluamos los aspectos requeridos por la metodología y vistos en clase:
+1. **Cumplimiento de las cuatro propiedades de ruido blanco en ARIMA:**
+   * **Media cero de los residuos:** supera el contraste $t$ de Student ($p = 0,278 > 0,05$), oscilando alrededor de cero sin sesgo sistemático.
+   * **Ausencia de autocorrelación:** supera con claridad el contraste de Ljung-Box ($p = 0,830 > 0,05$), confirmando que el modelo recoge toda la dependencia temporal y estacional de la serie.
+   * **Normalidad de los residuos:** tras interpolar el parón de 2020–2021, el contraste de Shapiro-Wilk se supera ampliamente ($p = 0,721 > 0,05$), lo que respalda la validez de los intervalos de predicción al 95 %.
+   * **Varianza constante:** supera el contraste de Breusch-Pagan ($p = 0,528 > 0,05$), mostrando una dispersión estable en todo el periodo.
+2. **¿Hace falta transformar previamente la serie?** Como el contraste de Breusch-Pagan confirma varianza constante ($p = 0,528 > 0,05$), no hace falta aplicar logaritmos ni transformaciones de potencia a la serie temporal de España, conservando la lectura directa en pasajeros.
+3. **¿Cuándo conviene STL + ARIMA frente a ARIMA directo?** STL + ARIMA resulta especialmente útil cuando el patrón estacional es muy regular y se quiere proyectar con ARIMA únicamente una tendencia suave sin estimar parámetros estacionales adicionales, o cuando el modelo ARIMA directo deja autocorrelación residual. Cuando la amplitud estacional evoluciona gradualmente y el ARIMA estacional supera todos los contrastes, ambos enfoques son válidos y en España arrojan proyecciones muy próximas (83–85 M en los veranos de 2025 y 2026).
 
-1. **Comprobación de condiciones de ruido blanco:**
-   * **Media cero:** El modelo ARIMA supera el test $t$ de Student ($p = 0.278 > 0.05$), confirmando que los errores oscilan equilibradamente alrededor de cero sin sesgos sistemáticos.
-   * **Ausencia de autocorrelación:** El modelo ARIMA supera con amplia holgura el test de Ljung-Box ($p = 0.830 > 0.05$), lo que certifica que los residuos son incorrelados y que el modelo ha capturado con total eficacia la estructura temporal de la serie.
-   * **Normalidad:** Tras el tratamiento riguroso del periodo anómalo de la pandemia mediante interpolación, el test de Shapiro-Wilk resulta **plenamente superado** ($p = 0.721 > 0.05$). Al no existir ya valores atípicos extremos, la distribución de los errores es indistinguible de una distribución normal, lo que valida formalmente la fiabilidad de las bandas de predicción al 95 %.
-   * **Homocedasticidad (varianza constante):** El test de Breusch-Pagan se supera holgadamente en el ARIMA ($p = 0.528 > 0.05$), demostrando que la dispersión de los residuos permanece completamente homogénea a lo largo de todo el periodo analizado.
-
-2. **¿Hacía falta una transformación previa de los datos?**
-   En el análisis de series temporales suele considerarse aplicar una transformación matemática previa (como logaritmo o Box-Cox) cuando la varianza crece proporcionalmente al nivel de la serie. En nuestro caso, el test de Breusch-Pagan confirma varianza constante con un $p$-valor de $0.528 > 0.05$. Por tanto, no resulta necesaria una transformación logarítmica. Trabajar directamente con la serie en su escala original evita introducir sesgos al revertir transformaciones no lineales y permite interpretar los resultados directamente en millones de pasajeros.
-
-3. **¿En qué casos se usa STL + ARIMA en lugar de ARIMA solo y cómo se comparan?**
-   El método STL + ARIMA se utiliza cuando la serie presenta una estacionalidad muy estable y regular que puede aislarse adecuadamente mediante Loess, permitiendo que el ARIMA se concentre exclusivamente en predecir la tendencia suave sin necesidad de estimar parámetros estacionales adicionales. En cambio, cuando la amplitud o la forma de la estacionalidad evoluciona con el tiempo, el modelo ARIMA estacional resulta más flexible porque modela dinámicamente ambas componentes. En nuestro análisis de pasajeros aéreos en España, ambos métodos ofrecen pronósticos plenamente consistentes, proyectando la superación de los 83-85 millones de pasajeros en los veranos de 2025 y 2026.
-
-### Métricas de error del ajuste del modelo ARIMA
+### Precisión del ajuste sobre el histórico de pasajeros en España
 
 Calculamos las métricas oficiales de error del ajuste sobre el tramo observado mediante la función de la asignatura `aedv_arima_accuracy()`. Conviene recordar una distinción metodológica fundamental vista en el curso: las métricas de error de ajuste se calculan exclusivamente para el modelo ARIMA sobre los datos conocidos del pasado (tramo observado). La técnica STL + ARIMA solo sirve para proyectar la serie hacia el futuro sumando la tendencia extrapolada y el último ciclo estacional, por lo que no genera un ajuste histórico sobre los datos observados ni admite estas métricas en muestra. Asimismo, las métricas de predicción hacia el futuro basadas en validación cruzada temporal no forman parte del temario de clase y por tanto no se aplican en esta memoria.
 
