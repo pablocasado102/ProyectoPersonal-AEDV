@@ -1073,44 +1073,32 @@ acc_arima |>
 
 ## Despliegue
 
-La fase de despliegue de la metodología CRISP-DM se materializa en esta **Entrega 3** mediante el desarrollo y puesta en producción de un cuadro de mandos interactivo completo implementado con `flexdashboard` y `shiny`, alojado en el servidor web institucional del Departamento de Informática y Sistemas (DIS) de la ULPGC:
+La fase de despliegue de la metodología CRISP-DM se concreta en esta memoria reproducible y en el cuadro de mandos interactivo **`PabloCasadoDashboard.Rmd`**, construido con `flexdashboard` y `shiny` a partir de la plantilla oficial de referencia de la asignatura y desplegado en el servidor Shiny del Departamento de Informática y Sistemas (DIS) de la ULPGC:
 
 <center>
 <p style="font-size: 15px; margin: 15px 0;">
   🔗 <strong>Enlace oficial al Cuadro de Mandos:</strong><br>
-  <a href="http://10.22.143.222:3838/pablocasado/Dashboard.Rmd" target="_blank" style="color: #2971B0; font-weight: bold; text-decoration: underline;">
-    http://10.22.143.222:3838/pablocasado/Dashboard.Rmd
+  <a href="http://10.22.143.222:3838/sample-apps/pablocasado/PabloCasadoDashboard.Rmd" target="_blank" style="color: #2971B0; font-weight: bold; text-decoration: underline;">
+    http://10.22.143.222:3838/sample-apps/pablocasado/PabloCasadoDashboard.Rmd
   </a>
 </p>
-<p style="font-size: 12px; color: grey;"><em>(Accesible desde ordenadores conectados a la red del campus universitario o mediante el servicio corporativo de VPN de la ULPGC: https://vpn.ulpgc.es)</em></p>
+<p style="font-size: 12px; color: grey;"><em>(Accesible desde ordenadores conectados a la red del campus universitario o mediante la VPN del DIS: https://www.dis.ulpgc.es/vpn/)</em></p>
 </center>
 
-### Arquitectura técnica y funcionalidades del cuadro de mandos
+### Diseño de datos locales, rendimiento y páginas interactivas del cuadro de mandos
 
-El cuadro de mandos (`Dashboard.Rmd`) se organiza en cuatro páginas especializadas que cubren la totalidad de los métodos y competencias adquiridas a lo largo de la asignatura:
+Para garantizar una carga ágil en el servidor y permitir explorar el dataset `avia_paoc` en toda su generalidad (y no solo el subconjunto estudiado en la memoria), el cuadro de mandos lee en su chunk `global` dos ficheros preprocesados alojados en su misma carpeta:
+* **`avia_paoc_dashboard.rds`**: tabla *tidy* verificada sin duplicados con los 35 países europeos activos y el agregado **UE-27** en frecuencia trimestral original (`2000 T1`–`2026 T2`), desglosada en tres columnas de atributos (**Indicador** con las 9 medidas de pasajeros a bordo, pasajeros transportados y vuelos comerciales, **Cobertura** con el total, internacional, intra-UE, extra-UE y nacional, y **Servicio** con el total, regular y no regular chárter) y dos medidas (`valor_absoluto` y `valor_per_capita` por cada 1.000 habitantes). Al arrancar se calcula una sola vez el **Incremento interanual (%)** respecto al mismo trimestre del año anterior.
+* **`europa_paises.geojson`**: cartografía NUTS 0 recortada exclusivamente a los 35 países con datos para reducir el tráfico hacia el navegador. Además, todas las páginas analíticas ejecutan sus cálculos bajo demanda al pulsar su botón (`actionButton` + `eventReactive`).
 
-1. **Página 1: Series Temporales y Pronóstico ARIMA:**
-   * Controles laterales reactivos para seleccionar el país informante (los 35 países europeos), el atributo per cápita de estudio, el intervalo de años a visualizar y el horizonte temporal de predicción ($h = 4, 8, 12$ trimestres).
-   * Generación reactiva de la serie temporal histórica mediante `plotly`, proyección futura con el modelo ARIMA estacional mediante `aedv_prediccion_arima()` y visualización de bandas de confianza al 95 % con `aedv_dibujar_arima()`.
-   * Resumen automático de las métricas de precisión de ajuste (`RMSE`, `MAE`, `MASE`) con `aedv_arima_accuracy()`.
+La aplicación se estructura en una página inicial de documentación y **cinco páginas interactivas** gobernadas íntegramente mediante selectores dinámicos (`input$`):
 
-2. **Página 2: Comparación de Atributos y Regresión (Transformación Yeo-Johnson):**
-   * Estructurada siguiendo las pautas docentes del Tema 8 del curso para el análisis bivariante de atributos.
-   * Permite cruzar en los ejes X e Y cualquiera de los cuatro indicadores combinados per cápita en un año concreto o en el último registro disponible de cada país.
-   * Incorpora casillas de verificación para la normalización mediante la transformación de Yeo-Johnson (optimizando el parámetro $\lambda$ que maximiza la normalidad de cada variable por separado) y el ajuste lineal de máxima varianza explicada ($R^2$).
-   * Presenta la tabla resumen de diagnósticos ($\lambda_x$, $\lambda_y$, $\lambda_{\text{ajuste}}$, correlación de Pearson y $R^2$), el diagrama de dispersión interactivo con recta de regresión y el diagnóstico de residuos con `aedv_lm_error_grafico()`.
-
-3. **Página 3: Análisis Multivariante y Reducción de Dimensionalidad (PCA):**
-   * Selector dinámico del año de observación y casilla de transformación previa con Yeo-Johnson.
-   * Cuatro subpaneles analíticos interactivos:
-     * Matriz de correlación lineal dinámica con gradiente de color y valores numéricos en cada celda (`aedv_matriz_correlacion`).
-     * Gráfico interactivo del porcentaje de varianza explicada acumulada (`aedv_pca_varianza_grafico`).
-     * Biplot factorial interactivo (`aedv_pca_biplot(..., dinamico = TRUE)`) con proyección simultánea de las variables y los países en el plano PC1-PC2, destacando automáticamente a España (`ES`) y la Unión Europea (`EU27_2020`).
-     * Gráficos interactivos de cargas (*loadings*) para interpretar la contribución porcentual y el signo de cada indicador en las componentes (`aedv_pca_loadings_grafico`).
-
-4. **Página 4: Mapa Espacial de Tráfico Aéreo en Europa:**
-   * Mapa coroplético interactivo desarrollado con `leaflet` que proyecta la distribución espacial de los indicadores aéreos sobre las geometrías de los países del continente.
-   * Escala de color gradual y ventanas emergentes (*popups*) que informan al usuario del volumen de pasajeros, vuelos y ratios per cápita al hacer clic sobre cualquier territorio.
+1. **Transporte aéreo (Presentación de los datos):** Documenta el alcance temporal y territorial, el significado de todas las opciones de los tres atributos, las medidas disponibles, la fórmula del incremento interanual y una muestra reproducible de 100 filas de la tabla de entrada con desplazamiento horizontal y vertical.
+2. **Series:** Exploración multipanel con `facet_wrap` configurable tanto *por países* como *por indicadores*, *por coberturas* o *por servicios*, con selección múltiple combinable en las líneas de color, escala vertical libre o común, control de filas/columnas y paginación.
+3. **Predicción:** Modelado bajo demanda de cualquier serie trimestral con al menos 10 observaciones eligiendo entre **ARIMA** directo (`aedv_prediccion_arima()`) y **STL + ARIMA** (`aedv_prediccion_stl_arima()`), ajustando el tramo reciente de entrenamiento, el horizonte $h$ y las ventanas de suavizado Loess. Incluye en pestañas la predicción dinámica con bandas al 95 %, la serie temporal del error o *remainder*, la tabla semáforo de los cuatro contrastes de ruido blanco (`aedv_tabla_tests()`), las métricas `RMSE`, `MAE` y `MASE` y la descomposición STL.
+4. **Mapa:** Mapa coroplético interactivo en `leaflet` (`aedv_mapa_coropletico()`) acompañado de la clasificación ordenada de territorios en la barra lateral, permitiendo elegir indicador, cobertura, modalidad de servicio, medida, dato presentado y periodo (última media anual, último trimestre disponible, media histórica o un trimestre concreto).
+5. **Comparación:** Enfrenta dos combinaciones cualesquiera de atributos (excluidos los totales) mediante diagrama de dispersión con **España** y **UE-27** resaltadas en rojo, recta de regresión lineal, gráfico interactivo de errores (`aedv_lm_error_grafico()`) y tabla diagnóstica (`aedv_lm_analisis()` y `aedv_tabla_lm()`), incorporando casillas independientes para normalizar cada eje con **Yeo-Johnson** (`aedv_yeojohnson_lambda()`) o maximizar el $R^2$ lineal (`aedv_lambda_optimo()`).
+6. **PCA:** Análisis multivariante seleccionando uno o varios atributos combinables para formar las columnas (con exclusión automática de totales), selector del número de grupos $k$ (de 2 a 8) y opción de normalización previa con Yeo-Johnson. Ofrece nueve pestañas: datos originales, datos tipificados, matriz de correlación (`aedv_matriz_correlacion()`), coordenadas de componentes, contribuciones a PC1 y PC2 (`aedv_pca_loadings_grafico()`), varianza explicada (`aedv_pca_varianza_grafico()`), biplot dinámico (`aedv_pca_biplot()`), agrupación *k-means* (`aedv_kmeans_grafico()`) y mapa coroplético de los grupos obtenidos.
 
 # Conclusiones y trabajo futuro
 
