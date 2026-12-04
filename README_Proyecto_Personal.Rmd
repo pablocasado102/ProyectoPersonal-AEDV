@@ -17,7 +17,45 @@ h2 { font-size: 18px; }
 h3 { font-size: 16px; }
 body { font-size: 14px; }
 p { font-size: 14px; margin-bottom: 10px; }
+/* Botón para mostrar u ocultar el índice de la izquierda */
+#boton-indice {
+  position: fixed; top: 10px; right: 12px; z-index: 1000;
+  padding: 2px 8px; font-size: 16px; line-height: 1.4; cursor: pointer;
+  background: #fff; border: 1px solid #ccc; border-radius: 4px;
+}
+#boton-indice:hover { background: #f2f2f2; }
+/* Con el índice oculto, el texto ocupa todo el ancho (solo en pantallas anchas) */
+@media (min-width: 768px) {
+  body.sin-indice .main-container > .row > div:first-child { display: none; }
+  body.sin-indice .toc-content { width: 100%; }
+}
+/* En el móvil el índice va arriba, no al lado: el botón sobra y el índice se ve siempre */
+@media (max-width: 767px) { #boton-indice { display: none; } }
 </style>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var boton = document.createElement("button");
+  boton.id = "boton-indice";
+  function actualizar() {
+    var oculto = document.body.classList.contains("sin-indice");
+    boton.textContent = "☰";
+    boton.title = oculto ? "Mostrar índice" : "Ocultar índice";
+    boton.setAttribute("aria-label", boton.title);
+  }
+  boton.addEventListener("click", function () {
+    document.body.classList.toggle("sin-indice");
+    actualizar();
+    try { localStorage.setItem("readme-sin-indice", document.body.classList.contains("sin-indice") ? "1" : "0"); } catch (e) {}
+  });
+  // Índice oculto por defecto, salvo que el lector lo haya dejado visible
+  var visible = false;
+  try { visible = localStorage.getItem("readme-sin-indice") === "0"; } catch (e) {}
+  if (!visible) document.body.classList.add("sin-indice");
+  actualizar();
+  document.body.appendChild(boton);
+});
+</script>
 
 # ¿Qué contiene esta carpeta?
 
@@ -28,10 +66,11 @@ Esta carpeta contiene todo lo que necesitas para desarrollar el **Proyecto Perso
 | `README_Proyecto_Personal.html` | **Empieza aquí** — esta guía en formato legible |
 | `ModeloMemoriaProyectoPersonalAEDV.html` | Vista previa de la plantilla de memoria |
 | `ModeloMemoriaProyectoPersonalAEDV.Rmd` | Plantilla que abres en RStudio para escribir tu proyecto |
-| `RubricaEvaluaciónProyectoPersonal.xlsx` | Criterios de evaluación de las tres entregas |
 | `SelecciónDatasetsProyecto/` | Herramientas para elegir y validar tus datos |
 | `SelecciónDatasetsProyecto/README_Selección_Tema.html` | guía para la elección del tema del proyecto |
 | `estilos.css` | Estilos visuales — no modificar |
+| `utilidades.R` | Funciones de la asignatura que carga la memoria, entre ellas `aedv_incluir_dataset()` para incorporar los datasets — no modificar |
+| [`DashboardInstruccionesServidorShiny.html`](DashboardInstruccionesServidorShiny.html) | Instrucciones para subir y desplegar el cuadro de mandos en el servidor Shiny del DIS |
 
 <div class="nota">
 <strong class="bloque-titulo">Antes de hacer cualquier otra cosa</strong>
@@ -48,7 +87,7 @@ El proyecto personal se desarrolla en **tres entregas progresivas**:
 <div class="resultado">
 <strong class="bloque-titulo">Las tres entregas del proyecto</strong>
 
-Las entregas no son tres trozos independientes de la memoria, sino **tres versiones sucesivas del mismo documento**. El trabajo se hace **por iteraciones**, igual que en la metodología CRISP-DM: en cada entrega se añaden apartados nuevos y, a la vez, se **revisan y mejoran los ya entregados**, a partir de los comentarios del profesor y de lo que vaya enseñando el análisis de los datos. Un apartado entregado en la Entrega 1 no queda cerrado: se vuelve a él tantas veces como haga falta, y lo que se evalúa en cada entrega es la versión que haya en ese momento.
+Las entregas no son tres trozos independientes de la memoria, sino **tres versiones sucesivas del mismo documento**. El trabajo se hace **por iteraciones**, igual que en la metodología CRISP-DM: en cada entrega se añaden apartados nuevos y, a la vez, se **revisan y mejoran los ya entregados**, a partir de los comentarios del profesor y las técnicas que se vayan aprendiendo en la asignatura. Un apartado entregado en la Entrega 1 no queda cerrado: se vuelve a él tantas veces como haga falta. De la misma forma, cada evaluación pasa por todos los apartados y puede pedir cambios en apartados ya evaluados anteriormente.
 
 **Entrega 1 — Validación del tema y datasets**
 
@@ -59,15 +98,15 @@ Acredita que el tema elegido es viable e interesante y que los datos seleccionad
 * **3.4 Comprensión de los datos**, con los datasets incorporados a la memoria y la discusión de su adecuación a los requisitos de AEDV, tal y como lo hacen los scripts de selección de datasets del ISTAC, INE, EUROSTAT o Banco Mundial. Hay que dedicar especial atención a explicar bien el significado de todas las unidades y variables, con sus opciones posibles.
 * **Anexo II. Seguimiento temporal de actividades del proyecto**, que se genera solo a partir de la Google Sheet.
 
-**Exigencia de la Entrega 1: las preguntas de investigación.** No basta con que los datasets cumplan los requisitos de AEDV: la entrega debe plantear preguntas de investigación interesantes que se puedan responder con esos datos y justificar, en *Comprensión del negocio*, que los datasets elegidos permiten responderlas. Un tema sin preguntas de investigación interesantes no se valida aunque sus datasets cumplan todos los requisitos. Son preguntas **iniciales**: se irán refinando por iteraciones a medida que avance el análisis de los datos (ver el Paso 1).
+**Exigencia de la Entrega 1: las preguntas de investigación.** No basta con que los datasets cumplan los requisitos de AEDV: la entrega debe plantear preguntas de investigación interesantes que se puedan responder con esos datos y justificar, en *Comprensión del negocio*, que los datasets elegidos permiten responderlas. Un tema sin preguntas de investigación interesantes no se valida aunque sus datasets cumplan todos los requisitos. **Todos los datasets incorporados a la memoria deben estar referenciados por al menos una pregunta**: no puede haber un dataset "suelto" que no ayude a responder ninguna de ellas. Son preguntas **iniciales**: se irán refinando por iteraciones a medida que avance el análisis de los datos (ver el Paso 1).
 
 **Entrega 2 — Entrega intermedia**
 
 Corresponde a los contenidos del primer parcial del curso. En esta entrega se revisan los apartados de la Entrega 1 —en particular las **preguntas de investigación**, que se ajustan a lo que ha ido mostrando el análisis— y se añade una primera versión de los siguientes:
 
-* **3.5 Preparación de los datos**: limpieza, transformaciones y combinación de tablas, y presentación de los primeros resultados con **gráficos estáticos** (`ggplot2`).
-* **3.6 Modelado**: modelado de series temporales con STL, ARIMA y STL+ARIMA.
-* **3.7 Evaluación**: discusión de la calidad del ajuste de estos modelos y de si ayudan a responder las preguntas de investigación.
+* **3.5 Preparación de los datos**: limpieza, transformaciones y combinación de tablas, y presentación de los primeros resultados con **gráficos estáticos** (`ggplot2`). **Lo primero es una visión general visual de los indicadores con los que se va a trabajar: la primera gráfica es un `facet_wrap` con un indicador por panel y, en cada panel, la evolución temporal de sus series originales para algunas áreas geográficas de referencia (por ejemplo, Canarias, España, UE-27 o World)**, antes de cualquier gráfico de detalle. Ver sección [Visualizaciones en la memoria](#visualizaciones-en-la-memoria). Si el procesado combina y simplifica los datasets, guarda la tabla final en un nuevo `.rds` (ver el recuadro *Guarda en un `.rds` la tabla final del procesado de los datos*).
+* **3.6 Modelado**: modelado de series temporales con STL, ARIMA y STL+ARIMA. El análisis de los residuos de los modelos no va aquí, sino en 3.7 Evaluación.
+* **3.7 Evaluación**: discusión de la calidad del ajuste de estos modelos en términos de las métricas de ajuste y del **análisis de los residuos de los modelos ARIMA** (tests de validación de los residuos), que se hace en esta sección y no en Modelado. Comentar si fue necesario usar STL+ARIMA o aplicar transformaciones a la serie para mejorar los resultados del ARIMA.
 
 Siguen formando parte de la entrega 1.3 Objetivos, 3.3 Comprensión del negocio, 3.4 Comprensión de los datos y el Anexo II, en su versión revisada.
 
@@ -79,15 +118,71 @@ Es la versión final de la memoria: se completan y revisan **todos** los apartad
 * **2. Aportaciones del trabajo**: 2.1 Principales aportaciones y 2.2 Alineamiento con los objetivos de desarrollo sostenible.
 * **3.1 Herramientas empleadas** y **3.2 Metodología**, adaptadas a tu proyecto.
 * **3.5 Preparación de los datos**, revisada: todos los gráficos estáticos de la Entrega 2 se pasarán a **dinámicos** (`plotly`).
-* **3.8 Despliegue**: descripción del cuadro de mandos.
-* **4. Conclusiones y trabajo futuro**, donde se responde una a una a las preguntas de investigación.
+* **3.6 Modelado**: añadir al modelado el análisis de atributos: correlación, transformada Yeo-Johnson, PCA, k-means. Como mínimo, un ejemplo con la matriz de correlación, el biplot y el k-means hechos con las funciones `aedv_` (ver el criterio *Análisis de atributos en la memoria* de la rúbrica).
+* **3.7 Evaluación**: añadir la discusión de la calidad de los resultados obtenidos en el análisis de atributos, con el gráfico de la varianza explicada del PCA para justificar si ha reducido de forma efectiva la dimensión de los datos.
+* **3.8 Despliegue**: descripción del cuadro de mandos a nivel de diseño.
+* **4. Conclusiones y trabajo futuro**, que debe incluir, en particular, las respuestas a cada una de las preguntas de investigación.
 * **Bibliografía** y **Anexo I. Agentes de IA utilizados y organización del trabajo con la IA**.
 
-El cuadro de mandos interactivo debe estar desplegado en el servidor Shiny del DIS, y su enlace, activo y accesible desde la red de la ULPGC o VPN en el momento de la corrección.
+El cuadro de mandos interactivo debe estar desplegado en el servidor Shiny del DIS, y su enlace, activo y accesible desde la red del DIS o su VPN en el momento de la corrección.
 
 </div>
 
 > La **Google Sheet de seguimiento de actividades** se revisa en las tres entregas. Debe estar activa desde el primer día: cada sesión de trabajo debe registrarse en el momento, y la memoria la lee automáticamente para generar el Anexo II. Sin ella el documento puede no compilar correctamente. De hecho, si estás leyendo este documento ya estás trabajando en el proyecto personal y deberías tener una sesión de trabajo abierta.
+
+<div class="discusion">
+<strong class="bloque-titulo">La nota final depende de todas las entregas, no solo de la última</strong>
+
+La calificación final del proyecto personal se basa en el conjunto de las tres entregas y en la calidad con la que se vayan realizando, no únicamente en la entrega final. Si el profesor rechaza una entrega y pide un nuevo envío por errores graves, eso influye negativamente en la nota final aunque la versión corregida se entregue después. Por eso conviene revisar bien cada entrega **antes** de enviarla, no después de que se rechace.
+</div>
+
+<div class="metodo">
+<strong class="bloque-titulo">Comprueba que la memoria compila solo con los ficheros que vas a subir</strong>
+
+En cada entrega hay que subir **todos los ficheros necesarios para que la memoria compile**: el `.Rmd` y su `.html`, y además los `.rds` y `_metadatos.xlsx` de los datasets, sus `_analisis.Rmd`, `utilidades.R`, `estilos.css` y la imagen de portada, si es un fichero local. En tu carpeta de trabajo están siempre todos, así que la memoria compila aunque te olvides de subir alguno; en el ordenador del profesor, en cambio, no compilará, y **un `.Rmd` que no compila equivale a no entregado**.
+
+Para detectarlo antes de enviar:
+
+1. Crea una **carpeta temporal** vacía, fuera de tu carpeta de trabajo.
+2. Copia en ella **exactamente los ficheros que vas a subir a la entrega**, y nada más.
+3. Abre el `.Rmd` de la memoria **desde esa carpeta** y compílalo (`Ctrl+Shift+K`).
+
+Si compila, la entrega está completa: sube el contenido de esa carpeta (**sube los archivos individualmente, no un zip**). Si falla, el error indica qué falta. Por ejemplo, `Error en gzfile(file, "rb"): no se puede abrir la conexión` en el chunk de un dataset significa que falta su `.rds`, y `Falta el fichero estilos.css` (o `utilidades.R`) lo dice directamente. Añade el fichero a la carpeta temporal y vuelve a compilar.
+
+Revisa además el `.html` que sale de esa carpeta: si las cajas de colores o las tablas anchas con barra de desplazamiento aparecen sin formato, es que falta `estilos.css`. Sin ese fichero la memoria se ve mal aunque llegue a compilar.
+</div>
+
+<div class="metodo">
+<strong class="bloque-titulo">Verifica tu entrega con la IA antes de enviarla</strong>
+
+Antes de enviar cualquier entrega, pide a un agente de IA que la revise contra la rúbrica. Dale acceso a tu `.Rmd` y a su `.html` ya compilado —así puede ver también el resultado final, no solo el código— y pídele que compruebe los criterios de esa entrega a partir de este documento. Por ejemplo, para la Entrega 1:
+
+> Utiliza los ficheros `NombreApellido1Memoria.Rmd` y su compilado `NombreApellido1Memoria.html` (para que mires el resultado de la compilación) y verifica si cumple todos los criterios de la primera entrega del proyecto personal usando los criterios que figuran en `README_Proyecto_Personal.Rmd`.
+
+Adapta el número de entrega (1, 2 o 3) y repite la comprobación antes de cada envío. Esto no sustituye la revisión del profesor, pero ayuda a detectar a tiempo los errores graves que llevarían a un rechazo de la entrega.
+</div>
+
+<div class="discusion" id="revisa-documento">
+<strong class="bloque-titulo">Revisa tú el documento: se nota cuando no se ha hecho</strong>
+
+No se evalúa si has usado la IA, sino si el documento es tuyo: si lo has **leído, entendido y corregido**. Al evaluar se tendrán en cuenta, como indicios de un documento no revisado:
+
+* **Texto excesivamente largo, retórico o grandilocuente**: cada frase debe decir algo concreto sobre tus datos.
+* **Lenguaje ajeno a la asignatura**: hay que usar un lenguaje sencillo, acorde a la forma de expresar los conceptos en la asignatura. Expresiones como «insesgadez», «normalidad de las innovaciones», «naturaleza univariante y ausencia de covariables» o «esta partición aporta evidencia empírica directa» no se usan en el libro: si la IA te las propone, escríbelas como se explican en clase (por ejemplo, «media cero de los residuos» o «normalidad de los residuos»). Además, la IA añade con mucha facilidad técnicas y conceptos que no se han visto en la asignatura, e **incluirlos en la memoria es un error grave**. Hay que verificar y corregir todo lo que te propone la IA y adaptar el lenguaje para que suene como lo expresarías tú, teniendo en cuenta la forma de abordar las cosas en la asignatura.
+* **Preguntas de investigación enrevesadas** o que tus datos no pueden responder.
+* **Apartados amontonados sin hilo conductor**: muchos apartados, gráficos y tablas uno detrás de otro, sin conexión entre ellos ni con las preguntas de investigación, a menudo con títulos que solo dicen el tipo de gráfico («Gráfico de disco»). Cada parte de la memoria debe llevar, de forma lógica y ordenada, a responder esas preguntas (ver *Texto coherente con hilo conductor común* en la rúbrica).
+* **Afirmaciones no justificadas** por un gráfico o una tabla de la memoria.
+* **Texto que no coincide con los resultados** (cifras distintas de las de las tablas o los gráficos, gráficos citados que no están) e **interpretaciones genéricas** que valdrían para cualquier dataset.
+* **Técnicas de análisis que no se han visto en la asignatura** (la referencia es lo explicado en clase y lo usado en los ejercicios de aula y laboratorio, no todo lo que trae el libro) y **código que no sigue su estilo** (por ejemplo, `%>%` en vez de `|>`, o programar desde cero lo que ya resuelve `utilidades.R`).
+* **Código imposible de entender** a partir de los códigos y técnicas ilustrados en el libro.
+* **Restos de la conversación con la IA** («¡Claro! Aquí tienes…») y comentarios o títulos en inglés.
+* **Bibliografía que no existe o no se ha consultado** (referencias inventadas por la IA).
+* **Código sobrante**: librerías cargadas que no se usan, funciones definidas que no se llaman, chunks que no aportan nada a la memoria.
+* **Comentarios de código excesivos u obvios**, que explican lo que tú no habrías escrito.
+* **Gráficos generados por la IA con errores graves sin revisar**: los errores a evitar están en el recuadro *Algunos errores a evitar en los gráficos*, en el área [Visualizaciones en la memoria](#visualizaciones-en-la-memoria) de la rúbrica.
+
+Estos aspectos **afectan a la calificación del proyecto** y, si el resultado es muy deficiente, **la entrega puede calificarse como NO APTA**.
+</div>
 
 ---
 
@@ -105,8 +200,9 @@ El tiempo dedicado al proyecto es un requisito evaluable. Debes registrar **cada
 
 1. Descarga la [plantilla de seguimiento](https://docs.google.com/spreadsheets/d/1w07FWlS3cwTad0mZa_Tanl-LL32IPEQXUqNPXmslpSs/edit?gid=0#gid=0).
 2. Ábrela en el navegador y haz una **copia en tu Google Drive** (Archivo → Hacer una copia).
-3. Comparte la hoja en **modo lectura pública**: Archivo → Compartir → Cualquier persona con el enlace puede ver → Copiar enlace.
-4. En `ModeloMemoriaProyectoPersonalAEDV.Rmd`, localiza el chunk `seguimiento-lectura` y **sustituye la URL** por la tuya:
+3. **Borra en tu copia las filas de ejemplo** que trae la plantilla, para que solo queden tus sesiones de trabajo.
+4. Comparte la hoja en **modo lectura pública**: Archivo → Compartir → Cualquier persona con el enlace puede ver → Copiar enlace.
+5. En tu memoria (la copia de `ModeloMemoriaProyectoPersonalAEDV.Rmd` que preparas en el Paso 2), localiza el chunk `seguimiento-lectura` y **sustituye la URL** por la tuya:
 
 ```r
 SeguimientoActividadesProyecto <- read_sheet(
@@ -122,7 +218,7 @@ SeguimientoActividadesProyecto <- read_sheet(
 - **Al empezar**: en una fila nueva selecciona la **actividad** en la que vas a trabajar. En ese momento la hoja registra automáticamente la hora de inicio y la fecha — no tienes que escribirlas tú.
 - **Al terminar**: escribe una **nota breve** de lo realizado. En ese momento la hoja calcula automáticamente los minutos transcurridos desde el inicio — tampoco tienes que escribirlos tú.
 
-No necesitas introducir a mano ni la hora de inicio ni la duración.
+No necesitas introducir a mano ni la hora de inicio ni la duración. **Cierra siempre la actividad que has abierto** antes de empezar otra o de dejarlo por hoy: una fila sin la nota final se queda sin minutos calculados y aparece como actividad incompleta, lo que hace que la hoja deje de ser coherente.
 </div>
 
 La columna `ACTIVITY` debe coincidir exactamente con los valores del vector `actividades` definido en el chunk `seguimiento-por-actividad` de la memoria (`"Introducción"`, `"Comprensión del negocio"`, etc.).
@@ -143,7 +239,7 @@ Parte de un tema que te interese y formula entre 3 y 5 **preguntas de investigac
 * Débil: *«Analizar la evolución del paro en España»* — descriptivo; cualquier resultado vale y no hay nada que concluir.
 * Mejor: *«¿Se ha recuperado el empleo en Canarias tras la crisis de 2008 al mismo ritmo que en el resto de comunidades? ¿Qué comunidades se parecen más a Canarias en su evolución?»*
 
-Explorar los catálogos puede ayudarte a descubrir temas y a inspirar preguntas, pero antes de dar por elegido un dataset tienes que poder decir **a qué pregunta ayuda a responder**. Las preguntas se escriben en el apartado *Objetivos* de la memoria (el modelo trae más ejemplos en sus comentarios), guían todo el análisis y se responden en las *Conclusiones*.
+Explorar los catálogos puede ayudarte a descubrir temas y a inspirar preguntas, pero antes de dar por elegido un dataset tienes que poder decir **a qué pregunta ayuda a responder**. **Ningún dataset debe quedar sin pregunta asociada**: si tienes un dataset que no sirve para responder a ninguna de tus preguntas, o lo descartas o formulas una pregunta nueva que lo justifique. Las preguntas se escriben en el apartado *Objetivos* de la memoria (el modelo trae más ejemplos en sus comentarios), guían todo el análisis y se responden en las *Conclusiones*.
 
 Las preguntas de la Entrega 1 son un **punto de partida, no una versión definitiva**. Igual que la metodología CRISP-DM, se trabajan **por iteraciones**: al explorar y modelar los datos aparecerán resultados que obligan a matizar una pregunta, a descartar otra que los datos no permiten responder o a plantear una nueva que no se veía al principio. Actualiza el apartado *Objetivos* en cada entrega para que las preguntas de la memoria final sean las que el análisis responde de verdad.
 </div>
@@ -181,10 +277,10 @@ Las preguntas de la Entrega 1 son un **punto de partida, no una versión definit
                      ▼
   ETAPA 3   descarga y valida los que has elegido usando <FUENTE>_DatasetSelection.Rmd
                      ▼
-  ETAPA 4   copias a tu memoria de proyecto personal los ficheros que ha guardado y su análisis
+  ETAPA 4   incorporas a tu memoria de proyecto personal los ficheros que ha guardado y su análisis
 ```
 
-**1. Inventario — el catálogo ya está hecho.** Abre el catálogo Excel de la fuente que te interese: `SelecciónDatasetsProyecto/INE/INE.datasets.xlsx`, `SelecciónDatasetsProyecto/ISTAC/ISTAC_datasets.xlsx`, `SelecciónDatasetsProyecto/EUROSTAT/Eurostat.datasets.xlsx` o `SelecciónDatasetsProyecto/WORLD_BANK/wb.datasets.xlsx`. Cada catálogo lo generó el `*_TableDatasetGeneration.Rmd` de su carpeta recorriendo la API del organismo dataset a dataset; **tú no tienes que ejecutarlo**, solo leer el Excel. Es un índice —una fila por dataset con su ficha: identificador, nombre, frecuencia, cobertura geográfica, fechas—, **no contiene los datos**.
+**1. Inventario — el catálogo ya está hecho.** Abre el catálogo Excel de la fuente que te interese: `SelecciónDatasetsProyecto/INE/INE.datasets.xlsx`, `SelecciónDatasetsProyecto/ISTAC/ISTAC_indicadores.xlsx`, `SelecciónDatasetsProyecto/EUROSTAT/Eurostat.datasets.xlsx` o `SelecciónDatasetsProyecto/WORLD_BANK/wb.datasets.xlsx`. Cada catálogo lo generó el `*_TableDatasetGeneration.Rmd` de su carpeta recorriendo la API del organismo dataset a dataset; **tú no tienes que ejecutarlo**, solo leer el Excel. Es un índice —una fila por dataset con su ficha: identificador, nombre, frecuencia, cobertura geográfica, fechas—, **no contiene los datos**.
 
 **2. Búsqueda del tema.** Busca dentro del catálogo los datasets de tu tema: súbele el `.xlsx` a una IA y pídele los identificadores relacionados, y que descarte los que no vayan a cumplir los requisitos de arriba (`README_Selección_Tema` detalla qué columna los anticipa en cada fuente). Lo que sale es una **lista de candidatos**, no una elección: quien dice si un dataset sirve es la etapa 3.
 
@@ -193,21 +289,23 @@ Las preguntas de la Entrega 1 son un **punto de partida, no una versión definit
    - EUROSTAT: `dataset.name <- "nama_10r_2hhinc"`
    - ISTAC/WB: `IDS <- c("ID1", "ID2", ...)`
 
-   y haz Knit (`Ctrl+Shift+K`). El documento hace **dos cosas, en este orden**: primero (3a) descarga los datos y los **guarda en disco** —`<nombre>.rds` con los datos ya limpios y `<nombre>_metadatos.xlsx` con la ficha del dataset—; después (3b) los **analiza leyendo esos dos ficheros**, y termina en una tabla de validación (verde = cumple el criterio, rojo = no cumple) y un veredicto sobre el mínimo de 4 atributos.
+   y haz Knit (`Ctrl+Shift+K`). El documento hace **dos cosas, en este orden**: primero (3a) descarga los datos y los **guarda en disco** —`<nombre>.rds` con los datos ya limpios y `<nombre>_metadatos.xlsx` con la ficha del dataset—; después (3b) los **analiza leyendo esos dos ficheros**, y termina en una tabla de validación (verde = cumple el criterio, rojo = no cumple) y un veredicto sobre el mínimo de 4 atributos. Además guarda ese análisis en un tercer fichero, `<nombre>_analisis.Rmd`, preparado para la memoria.
 
-**4. Incorporación a la memoria.** Los dos ficheros que ha guardado la etapa 3a y el código de la etapa 3b se trasplantan a tu memoria; se explica más abajo, en *Cómo importar los datos en la memoria* (Paso 3 de esta guía). Que la descarga vaya primero y el análisis después es justo lo que hace posible ese trasplante: la etapa 3b arranca leyendo del disco, así que funciona tal cual en tu documento sin volver a descargar nada.
+**4. Incorporación a la memoria.** Los ficheros que ha guardado la etapa 3 se copian a la carpeta de tu memoria, y el análisis se incluye en ella con una sola instrucción; se explica más abajo, en *Cómo importar los datos en la memoria* (Paso 3 de esta guía). Que la descarga vaya primero y el análisis después es justo lo que lo hace posible: el análisis arranca leyendo del disco, así que funciona tal cual en tu memoria sin volver a descargar nada.
 
-> EDGAR, CLIMA e INFORME PISA son datasets únicos ya construidos: **no tienen etapas 1 y 2** (no hay catálogo en el que buscar), pero sus documentos conservan la misma estructura 3a/3b, así que la incorporación a la memoria se hace igual.
+> EDGAR, CLIMA e INFORME PISA son datasets únicos ya construidos: **no tienen etapas 1 y 2** (no hay catálogo en el que buscar), pero sus documentos conservan la misma estructura 3a/3b, así que la incorporación a la memoria se hace igual. Sus ficheros `_analisis.Rmd` ya vienen generados en su carpeta.
 
 > **Antes de confirmar un dataset**, verifica en el Campus Virtual que ningún otro alumno lo haya elegido ya. Si hay solapamiento, consulta con el profesor.
 
-> **Uso de la IA**: un uso adecuado de los agentes IA puede facilitar mucho la exploración de los datasets y la búsqueda del tema del proyecto personal. La **estrategia que sigas para seleccionar los datasets** —catálogos explorados, peticiones a la IA, candidatos validados y descartados, y a qué pregunta de investigación responde cada dataset elegido— se describe en la sección **Comprensión del negocio** de la memoria.
+> **Uso de la IA**: un uso adecuado de los agentes IA puede facilitar mucho la exploración de los datasets y la búsqueda del tema del proyecto personal. La **estrategia que sigas para seleccionar los datasets** —catálogos explorados, peticiones a la IA, candidatos validados y descartados, y a qué pregunta de investigación responde cada dataset elegido— se describe en la sección **Comprensión del negocio** de la memoria. En todo el proyecto, la IA se usa con dos límites: **entender lo que se hace** y **usar solo las librerías que aparecen en el libro de la asignatura, con un código comprensible teniendo en cuenta el contenido y el enfoque de la asignatura**. Pide a la IA que dé **prioridad al uso de las funciones de `utilidades.R`** en vez de programar desde cero algo que esas funciones ya resuelven.
 
 ---
 
 ## Paso 2 — Configura tu memoria
 
-Abre `ModeloMemoriaProyectoPersonalAEDV.Rmd` en RStudio y personaliza la cabecera:
+1. Crea una **carpeta de trabajo propia** para el proyecto, fuera de la carpeta `ProyectoPersonal` que te has descargado.
+2. Copia en ella `ModeloMemoriaProyectoPersonalAEDV.Rmd` con el nombre **`NombreApellido1Memoria.Rmd`** (por ejemplo, `LuisAlvarezMemoria.Rmd`), junto con `estilos.css` y `utilidades.R`, que la memoria necesita para compilar. En esa misma carpeta irán después los ficheros de tus datasets y el `.Rmd` del cuadro de mandos.
+3. Abre `NombreApellido1Memoria.Rmd` en RStudio y personaliza la cabecera:
 
 ```r
 title: "Mi título de Proyecto Personal"   # ← tu título
@@ -243,44 +341,110 @@ La memoria sigue la metodología de desarrollo **CRISP-DM** (Cross Industry Stan
   - Comprensión de los datos — estructura, variables, problemas
   - Preparación de los datos — limpieza, transformaciones, joins
   - Modelado — modelos aplicados y resultados
-  - Evaluación — métricas, validación, limitaciones
+  - Evaluación — métricas, análisis de los residuos de los modelos ARIMA, validación, limitaciones
   - Despliegue — memoria + descripción del dashboard
 - **Conclusiones y trabajo futuro**
 - **Bibliografía**
 - **Anexo I.** Agentes de IA utilizados
 - **Anexo II.** Seguimiento temporal (Google Sheet)
 
-> **Nota importante:** los resultados NO van en una sección aparte; se presentan de forma distribuida en las fases de Modelado, Evaluación y Despliegue. Esto es coherente con CRISP-DM.
+> **Nota importante:** los resultados NO van en una sección aparte; se presentan de forma distribuida en las fases de preparación de los datos, modelado, evaluación y despliegue. Esto es coherente con CRISP-DM.
+
+<div class="nota">
+<strong class="bloque-titulo">Las técnicas que hay que usar son las vistas en la asignatura</strong>
+
+La referencia de las técnicas que hay que usar en el proyecto **no es todo el libro**, sino lo **explicado en clase** y lo usado en los **ejercicios de aula y de laboratorio**. En algunos temas el libro va mucho más allá de lo que se ve en la asignatura: por ejemplo, en series temporales presenta modelos y procedimientos que no se trabajan en clase. En el proyecto hay que usar lo visto en la asignatura. Los ejercicios de aula y de laboratorio son el mejor modelo de qué técnicas aplicar y de cómo hacerlo.
+</div>
+
+<div class="nota">
+<strong class="bloque-titulo">Títulos de las subsecciones: que cuenten la historia del proyecto</strong>
+
+La redacción de la memoria debe tener un **hilo conductor** que vaya conectando unos apartados con otros. Una forma de ayudar a construirlo es que los **títulos de las subsecciones** que vayas creando tengan un **alto significado semántico respecto a los objetivos y las preguntas de investigación**: leyendo solo el índice, debería entenderse qué se estudia en cada apartado y a qué pregunta ayuda a responder.
+
+Los títulos **no pueden ser el tipo de gráfico** que se usa **ni una cuestión técnica** (la técnica, el modelo o la operación con los datos). Los gráficos y las técnicas son herramientas para comunicar y analizar, nunca un objetivo del proyecto en sí mismos. Por ejemplo:
+
+* **Mal**: «Gráfico de disco», «Diagrama de barras», «Mapa coroplético», «Serie temporal», «Transformación de Yeo-Johnson», «Modelo ARIMA», «PCA y k-means», «Unión de tablas».
+* **Bien**: «Peso de cada sector en el gasto público de Canarias», «¿Qué islas concentran la llegada de turistas?», «Evolución del paro juvenil desde la crisis de 2008», «¿Seguirá creciendo el turismo en los próximos años?», «Grupos de países con una estructura económica parecida».
+</div>
+
+<div class="nota">
+<strong class="bloque-titulo">Guarda en un `.rds` la tabla final del procesado de los datos</strong>
+
+Como resultado de la **Preparación de los datos**, con frecuencia se **combinan y simplifican los datasets** (se filtran, se cambian de formato, se unen tablas…). En ese caso es muy conveniente **guardar en un nuevo `.rds` la tabla final** resultado de ese procesado (`saveRDS()`), para usarla después directamente con `readRDS()` sin repetir todo el proceso. Esto es **especialmente importante para el dashboard**, donde interesa minimizar el tiempo de procesado y de carga de los datos (ver el recuadro *La carga del dashboard puede ser lenta* en la sección [Dashboard](#dashboard)). Recuerda subir ese `.rds` al servidor junto al dashboard.
+</div>
 
 ### Cómo importar los datos en la memoria
 
-Esta es la **etapa 4 (incorporación)** del flujo de selección de datos del Paso 1, y consiste en trasplantar lo que ya produjo el `*_DatasetSelection.Rmd`: sus dos ficheros y su código de análisis.
+Esta es la **etapa 4 (incorporación)** del flujo de selección de datos del Paso 1. Al compilarse, cada `*_DatasetSelection.Rmd` guarda, junto a los datos, un fichero **`<nombre>_analisis.Rmd`** con su sección **Análisis del dataset** (la etapa 3b) preparada para la memoria, y termina con una sección, *Incorporación del dataset a la memoria*, que indica exactamente qué ficheros copiar y qué chunk pegar. Los pasos son dos:
 
-* Mueve a la carpeta donde está `ModeloMemoriaProyectoPersonalAEDV.Rmd` los ficheros `.rds` y `.xlsx` con la información de los datasets obtenidos en  el **Paso 1**.
+1. **Copia a la carpeta de tu memoria (`NombreApellido1Memoria.Rmd`) los ficheros del dataset**: el `.rds` (o los `.rds`), el `_metadatos.xlsx` y el `_analisis.Rmd`. En esa carpeta tiene que estar también `utilidades.R` (viene en la carpeta `ProyectoPersonal`, junto al modelo de memoria), que la memoria carga en su chunk de librerías con `source("utilidades.R")`.
+2. **Pega en la sección *Comprensión de los datos* de la memoria el chunk que indica el `*_DatasetSelection.Rmd`**, cambiando el nombre de la tabla por uno que describa el dataset y el **título** (`titulo`) por uno que diga qué aporta el dataset a tu proyecto: el que se propone es el del catálogo de la fuente, a veces en inglés y con el código del dataset. Por ejemplo:
 
+````
+`r ''````{r, results='asis', cache=FALSE}
+ipc <- aedv_incluir_dataset(
+  "76136_analisis.Rmd",
+  validacion = TRUE,
+  titulo = "IPC por comunidad autónoma"
+)
+```
+````
 
-*  Copia en la sección **Comprensión de los datos** de la memoria el código que aparece en el `*_DatasetSelection.Rmd` a partir de la sección **Análisis del dataset** (la etapa 3b). Con esto importarás los datos a la memoria para empezar a trabajar con ellos y además se incorporará el análisis de validación que aparece en dicho documento. Ese código no depende de la parte de descarga: arranca leyendo del disco los dos ficheros que acabas de mover, así que funciona tal cual sin descargar nada de internet.
+Al compilar la memoria, el análisis completo aparece en el lugar del chunk —con sus tablas, su validación y los títulos colgando de *Comprensión de los datos*, el primero de ellos el de `titulo`— y los datos quedan en la tabla que elijas (aquí `ipc`, un tibble), con la que se sigue trabajando en el resto de la memoria. El análisis arranca leyendo del disco los ficheros que acabas de copiar, así que funciona sin descargar nada de internet. El chunk necesita las opciones `results='asis'` (sin ella, el análisis saldría como texto sin formato) y `cache=FALSE`. Al ejecutarlo en RStudio chunk a chunk (`Ctrl+Alt+C`), la función solo carga los datos, sin generar el análisis, para que puedas seguir trabajando con ellos.
+
+* **Varios datasets**: pega un chunk por cada uno, con nombres de tabla distintos. Cada análisis se ejecuta por separado, sin interferir con los demás ni con el resto de la memoria.
+* **Datasets auxiliares**: `aedv_incluir_dataset("...", validacion = FALSE)` omite la validación de requisitos AEDV, para no alargar la memoria con un dataset que no tiene que cumplirlos.
+* **Versión final de la memoria**: se pone `validacion = FALSE` en **todas** las cargas de datasets, también en la del dataset principal: una vez superada la fase de validación del tema, ya no hace falta insistir en la memoria final sobre la validación de requisitos AEDV.
+* **Datasets con varias tablas** (EDGAR, CLIMA e INFORME PISA): `aedv_incluir_dataset()` las devuelve juntas en una **lista**, y el chunk que propone su documento las separa justo después, cada una con su propio nombre. Por ejemplo, para CLIMA Canarias:
+
+````
+`r ''````{r, results='asis', cache=FALSE}
+clima <- aedv_incluir_dataset(
+  "CLIMA_CANARIAS_analisis.Rmd",
+  validacion = TRUE,
+  titulo = "Clima observado y proyectado en los municipios de Canarias"
+)
+clima_obs  <- clima$data   # observaciones mensuales por municipio, 1990-2022
+clima_proy <- clima$proy   # proyecciones por escenario, modelo y horizonte
+```
+````
+
+| Dataset | Tablas de la lista | Contenido |
+|---|---|---|
+| EDGAR | `data`, `data_norm` | emisiones por país, sector y gas; emisiones per cápita y por unidad de PIB |
+| CLIMA (Canarias y España) | `data`, `proy` | observaciones mensuales; proyecciones por escenario, modelo y horizonte |
+| INFORME PISA | `pisa_paises`, `pisa_ccaa`, `contexto_paises`, `contexto_ccaa` | resultados PISA y contexto socioeconómico, por país y por Comunidad Autónoma |
+
+* **El fichero `_analisis.Rmd` no se edita**: se vuelve a generar cada vez que se compila el `*_DatasetSelection.Rmd`. Tu texto va en la memoria, antes o después del chunk.
 
 La parte de descarga (etapa 3a) **no** va en la memoria.
 
-Si combinamos varios datasets de diferentes fuentes repetiremos esta operación dentro del modelo de memoria. Para los datasets auxiliares podemos eliminar la parte de validación para no alargar en exceso la memoria.
+<div class="nota">
+<strong class="bloque-titulo">Lo que falta por hacer tras pegar el chunk</strong>
+
+Pegar el chunk no es incorporar el dataset: solo es el primer paso. Antes de dar por completado el apartado *Comprensión de los datos*, es **muy importante** tener en cuenta lo siguiente:
+
+* **La información automática que se genera hay que perfeccionarla añadiendo texto explicativo.** El código produce tablas y un veredicto, no redacción: hay que comentar lo que muestran.
+* **Debe quedar claro que la colección de datos utilizada cumple con los requisitos de AEDV**, no solo que el código lo calcule.
+* Es especialmente **importante e indispensable** que todos los conceptos que aparecen en los datasets utilizados estén perfectamente explicados: contenido del dataset, qué se mide, significado de las variables categóricas y significado de **todas** las opciones de las variables categóricas, especialmente cuando son conceptos técnicos.
+
+Con frecuencia, para explicar el significado de las variables hace falta **recurrir a la IA**, dado que no viene en los metadatos: muchos datasets usan terminología técnica del organismo que los publica (códigos de clasificación, nombres de indicadores, categorías administrativas) que la ficha de metadatos no aclara, y preguntarle a una IA qué significa cada concepto o cada opción suele ser más rápido y más completo que buscarlo a mano.
+</div>
 
 
 ## Paso 4 — Construye y despliega el cuadro de mandos
 
 > **Recuerda:** registra en la Google Sheet el tiempo que dedicas a cada sesión de desarrollo del dashboard.
 
-El dashboard es **el elemento más importante de la fase de Despliegue**. Crea un fichero `Dashboard.Rmd` (Shiny Document) en tu carpeta personal en el servidor del DIS.
+El dashboard es **el elemento más importante de la fase de Despliegue**. Se construye y se prueba primero **en tu ordenador**, y cuando funciona se despliega en el servidor Shiny del DIS. Todo el proceso está explicado paso a paso, con WinSCP (o Cyberduck/FileZilla en macOS) o con `scp` y `ssh` desde la consola, en **[DashboardInstruccionesServidorShiny.html](DashboardInstruccionesServidorShiny.html)**. En resumen:
 
-**Para acceder al servidor Shiny:**
-- Desde el campus: `http://10.22.143.222:3838`
-- Desde fuera: necesitas **VPN** → descárgala desde `https://vpn.ulpgc.es`
+1. **Construye el cuadro de mandos en local** a partir de uno de los dos ejemplos de la plantilla (sección *Dashboard*, recuadro *Cómo adaptar la plantilla a tus datos*), en un fichero `NombreApellido1Dashboard.Rmd` (por ejemplo, `LuisAlvarezDashboard.Rmd`) que lea sus dos `.rds` de su misma carpeta, sin rutas.
+2. **Conéctate a la red del DIS.** Desde fuera de su red interna, con la VPN del DIS (`https://www.dis.ulpgc.es/vpn/`). El fichero `.ovpn` de la VPN y el usuario y la contraseña de tu cuenta en el servidor Shiny están en MiDIS (`https://www.dis.ulpgc.es/midis/`), al que se entra con las claves del Campus Virtual.
+3. **Sube el `.Rmd` y sus ficheros de datos** a la carpeta `aedv` de tu cuenta en el servidor (`10.22.143.222`), con WinSCP o Cyberduck/FileZilla (en macOS), o con `scp` desde la consola.
+4. **Ábrelo en el navegador**: `http://10.22.143.222:3838/sample-apps/aXXXX/NombreApellido1Dashboard.Rmd`, sustituyendo `aXXXX` por tu cuenta del servidor.
+5. **Pega esa URL** en el enlace al inicio de tu memoria (`NombreApellido1Memoria.Rmd`, línea `[Cuadro de mandos](...)`).
 
-**Para publicar tu dashboard:**
-1. Sube tu `Dashboard.Rmd` al servidor con RStudio → Publish (o vía SFTP).
-2. La URL de acceso tendrá la forma: `http://10.22.143.222:3838/sample-apps/aXXXX/Dashboard.Rmd`
-   (sustituye `aXXXX` por tu número de usuario de la ULPGC).
-3. Pega esa URL en el enlace al inicio de tu memoria (`ModeloMemoriaProyectoPersonalAEDV.Rmd`, línea `[Cuadro de mandos](...)`).
+Si funciona en tu ordenador pero no en el servidor, recuerda que el servidor es Linux y distingue mayúsculas de minúsculas en los nombres de fichero, que a veces hay que indicar la librería de una función (`libreria::funcion`) y que los errores se consultan en los ficheros de log del servidor (Paso 4 de las instrucciones del servidor).
 
 ---
 
@@ -293,7 +457,9 @@ El dashboard es **el elemento más importante de la fase de Despliegue**. Crea u
 * **Elegir un dataset sin validarlo** con los 5 criterios → datasets demasiado cortos, sin cobertura suficiente o sin datos de España/Canarias llevan a análisis pobres.
 * **Dashboard sin desplegar el día de la entrega** → es un requisito obligatorio; despliégalo con tiempo suficiente.
 * **Google Sheet sin actualizar** → las sesiones de trabajo deben registrarse en tiempo real, no reconstruirse al final.
+* **Google Sheet con huecos** → la hoja debe estar operativa y dar resultados coherentes: ninguna actividad puede quedar sin fecha de inicio, sin fecha de fin o sin minutos calculados, y no debe haber valores `NA`. Una actividad empezada hay que terminarla (con su nota final) antes de pasar a la siguiente.
 * **Usar la IA sin referenciar** → Utilizar la IA no es negativo en la evaluación del proyecto, de hecho, usarla bien se considera positivo en la evaluación. Hay que explicar cómo se ha usado, incluyendo los agentes de IA usados y las principales interacciones para abordar los diferentes aspectos planteados en el desarrollo del proyecto.
+* **Usar la IA sin respetar sus límites** → El uso de la IA tiene dos límites: **entender todo lo que se entrega** (debes poder explicar cada línea de código y cada resultado) y **usar solo las librerías que aparecen en el libro de la asignatura, con un código comprensible teniendo en cuenta el contenido y el enfoque de la asignatura**. Si la IA propone un paquete que no está en el libro o un código que se aleja de lo visto en la asignatura, pídele que resuelva el problema como se hace en el libro. En cuanto a las técnicas, la referencia es lo explicado en clase y lo usado en los ejercicios de aula y laboratorio, no todo el libro (recuadro *Las técnicas que hay que usar son las vistas en la asignatura* del Paso 3). Cuando exista una función de `utilidades.R` para lo que necesitas, pídele que la use en vez de programar algo equivalente desde cero.
 </div>
 
 <div class="discusion">
@@ -305,47 +471,50 @@ Para superar la asignatura en un curso académico, todas las entregas deben real
 ---
 
 
-# Rúbrica de evaluación (`RubricaEvaluaciónProyectoPersonal.xlsx`)
+# Rúbrica de evaluación
 
-La evaluación del proyecto personal se estructura en torno a 28 criterios agrupados en siete áreas. Cada criterio se valora como **No Satisfactorio**, **Satisfactorio** o **Sobresaliente**. La columna E1/E2/E3 indica en qué entregas se tiene en cuenta cada criterio.
+La evaluación del proyecto personal se estructura en torno a 30 criterios agrupados en ocho áreas. Cada criterio se valora como **No Satisfactorio**, **Satisfactorio** o **Sobresaliente**. La columna E1/E2/E3 indica en qué entregas se tiene en cuenta cada criterio.
 
 | # | Criterio | E1 | E2 | E3 |
 |---|---------|:--:|:--:|:--:|
 | | ***Alcance y calidad global*** | | | |
 | 1 | Alcance y calidad del trabajo realizado | ✓ | ✓ | ✓ |
-| 2 | Preguntas de investigación interesantes que justifican los datasets y evolucionan con el análisis | ✓ | ✓ | ✓ |
+| 2 | Preguntas de investigación interesantes que justifican y cubren todos los datasets, y evolucionan con el análisis | ✓ | ✓ | ✓ |
+| 3 | [Documento revisado por el alumno](#revisa-documento): sin texto, código ni [gráficas](#errores-graficos) de la IA sin revisar | ✓ | ✓ | ✓ |
 | | ***Entrega y formato técnico*** | | | |
-| 3 | Entrega memoria html + Rmd compilable, datos en RDS | ✓ | ✓ | ✓ |
-| 4 | Enlace al Dashboard en el servidor Shiny del DIS | | | ✓ |
-| 5 | Nombre de archivos correcto (NombreApellido1) | ✓ | ✓ | ✓ |
+| 4 | Entrega memoria html + Rmd compilable, datos en RDS | ✓ | ✓ | ✓ |
+| 5 | Enlace al Dashboard en el servidor Shiny del DIS + entrega de su `.Rmd` | | | ✓ |
+| 6 | Nombre de archivos correcto (`NombreApellido1Memoria`, `NombreApellido1Dashboard`), ficheros sueltos sin comprimir | ✓ | ✓ | ✓ |
 | | ***Texto y estructura de la memoria*** | | | |
-| 6 | Texto atractivo, bien formateado, sin rastros de R | ✓ | ✓ | ✓ |
-| 7 | Texto coherente con hilo conductor común | ✓ | ✓ | ✓ |
-| 8 | Todas las secciones completadas siguiendo CRISP-DM | | | ✓ |
-| 9 | Cada cosa en la sección que le corresponde | ✓ | ✓ | ✓ |
-| 10 | Aportaciones y conclusiones coherentes con el trabajo | | | ✓ |
+| 7 | Texto atractivo, bien formateado, sin rastros de R | ✓ | ✓ | ✓ |
+| 8 | Texto coherente con hilo conductor común | ✓ | ✓ | ✓ |
+| 9 | Todas las secciones completadas siguiendo CRISP-DM | | | ✓ |
+| 10 | Cada cosa en la sección que le corresponde | ✓ | ✓ | ✓ |
+| 11 | Aportaciones y conclusiones coherentes con el trabajo | | | ✓ |
 | | ***Comprensión y preparación de los datos*** | | | |
-| 11 | Información, origen y fiabilidad de los datasets | ✓ | ✓ | ✓ |
-| 12 | Descripción detallada del procesado inicial de datos | | ✓ | ✓ |
-| 13 | Conceptos manejados claros desde el principio | ✓ | ✓ | ✓ |
-| 14 | Elección correcta de atributos para PCA | | | ✓ |
+| 12 | Información, origen y fiabilidad de los datasets | ✓ | ✓ | ✓ |
+| 13 | Descripción detallada del procesado inicial de datos | | ✓ | ✓ |
+| 14 | Conceptos manejados claros desde el principio | ✓ | ✓ | ✓ |
+| 15 | Análisis de atributos: elección correcta de atributos para PCA; matriz de correlación, biplot y k-means (`aedv_`) en Modelado y varianza explicada en Evaluación | | | ✓ |
 | | ***Visualizaciones en la memoria*** | | | |
-| 15 | Primeras gráficas ilustran los conceptos de forma general | | ✓ | ✓ |
-| 16 | Gráficas de calidad profesional, sin solapamientos y autocontenidas | | ✓ | ✓ |
-| 17 | Todas las gráficas dinámicas con identificación | | | ✓ |
-| 18 | No repetir la misma gráfica con datos distintos | | ✓ | ✓ |
-| 19 | Tipos requeridos: disco, barra, HeatMap, caja | | ✓ | ✓ |
+| 16 | Primeras gráficas ilustran los conceptos de forma general | | ✓ | ✓ |
+| 17 | Gráficas de calidad profesional, sin solapamientos y autocontenidas | | ✓ | ✓ |
+| 18 | Todas las gráficas dinámicas con identificación | | | ✓ |
+| 19 | No repetir la misma gráfica con datos distintos | | ✓ | ✓ |
+| 20 | Tipos requeridos: series temporales con `facet_wrap`, disco, barra, HeatMap, caja | | ✓ | ✓ |
 | | ***Dashboard*** | | | |
-| 20 | Dashboard bien diseñado, cubre todas las variables | | | ✓ |
-| 21 | Dashboard: series temporales con `facet_wrap` | | | ✓ |
-| 22 | Dashboard: modelos ARIMA | | | ✓ |
-| 23 | Dashboard: mapas coropléticos | | | ✓ |
-| 24 | Dashboard: comparación de atributos con Yeo-Johnson | | | ✓ |
-| 25 | Dashboard: matriz de correlación y PCA | | | ✓ |
-| 26 | Dashboard: variables fijadas dinámicamente con Inputs | | | ✓ |
+| 21 | Dashboard bien diseñado, cubre todas las variables e incluye las cinco páginas del cuadro de mandos de referencia | | | ✓ |
+| 22 | Dashboard: series temporales con `facet_wrap` | | | ✓ |
+| 23 | Dashboard: predicción con ARIMA o STL + ARIMA | | | ✓ |
+| 24 | Dashboard: mapas coropléticos | | | ✓ |
+| 25 | Dashboard: comparación de dos atributos con Yeo-Johnson | | | ✓ |
+| 26 | Dashboard: matriz de correlación, PCA y k-means | | | ✓ |
+| 27 | Dashboard: variables fijadas dinámicamente con Inputs | | | ✓ |
 | | ***Seguimiento y dedicación*** | | | |
-| 27 | Uso de Google Sheet para control de dedicación | ✓ | ✓ | ✓ |
-| 28 | Coherencia entre horas dedicadas y trabajo realizado | ✓ | ✓ | ✓ |
+| 28 | Uso de Google Sheet para control de dedicación | ✓ | ✓ | ✓ |
+| 29 | Coherencia entre horas dedicadas y trabajo realizado | ✓ | ✓ | ✓ |
+| | ***Revisión entre entregas*** | | | |
+| 30 | Incorporar los cambios solicitados por el profesor en la anterior entrega | | ✓ | ✓ |
 
 ---
 
@@ -354,10 +523,12 @@ La evaluación del proyecto personal se estructura en torno a 28 criterios agrup
 <div class="resultado">
 <strong class="bloque-titulo">Criterio determinante</strong>
 
-**Alcance y calidad del trabajo realizado** — Es el criterio con más peso en la evaluación. No se trata solo de cumplir los requisitos técnicos, sino de demostrar capacidad de análisis, pensamiento crítico y dominio del tema. Un proyecto técnicamente correcto pero superficial no alcanza la calificación máxima.
+**Alcance y calidad del trabajo realizado** — Es el criterio con más peso en la evaluación. No se trata solo de cumplir los requisitos técnicos, sino de demostrar capacidad de análisis, pensamiento crítico y dominio del tema. Un proyecto técnicamente correcto pero superficial no alcanza la calificación máxima. Se valora además un uso inteligente de la IA, entendiendo y corrigiendo las aportaciones de la IA. 
 </div>
 
-- **Preguntas de investigación.** El proyecto plantea preguntas de investigación interesantes, concretas y que se pueden responder con los datos, y la elección de los datasets se justifica a partir de ellas (la estrategia de selección y el uso de la IA se describen en *Comprensión del negocio*). Las preguntas iniciales de la Entrega 1 se van refinando por iteraciones a partir del análisis de los datos, y las de la memoria final se responden una a una en las *Conclusiones*. Un proyecto cuyo único argumento es que el dataset cumple los requisitos de AEDV no supera este criterio.
+- **Preguntas de investigación.** El proyecto plantea preguntas de investigación interesantes, concretas y que se pueden responder con los datos, y la elección de los datasets se justifica a partir de ellas (la estrategia de selección y el uso de la IA se describen en *Comprensión del negocio*). **Todos los datasets de la memoria deben estar cubiertos por al menos una pregunta**: un dataset que no responde a ninguna pregunta de investigación es un dataset sin justificar. Las preguntas iniciales de la Entrega 1 se van refinando por iteraciones a partir del análisis de los datos, y las de la memoria final se responden una a una en las *Conclusiones*. Un proyecto cuyo único argumento es que el dataset cumple los requisitos de AEDV no supera este criterio.
+
+- **Documento revisado por el alumno.** El texto, el código y las gráficas deben mostrar que has leído, entendido y corregido todo lo que entregas, también lo que hayas generado con ayuda de la IA. Los indicios de un documento no revisado que se tienen en cuenta están en el recuadro [Revisa tú el documento: se nota cuando no se ha hecho](#revisa-documento), en *Qué tienes que entregar*. Este criterio afecta a la calificación del proyecto y, si el resultado es muy deficiente, la entrega puede calificarse como **NO APTA**.
 
 Un proyecto de calidad sobresaliente integra los datos con una narrativa coherente, extrae conclusiones no triviales, aplica correctamente la metodología CRISP-DM y presenta los resultados de forma clara y profesional tanto en la memoria como en el dashboard.
 
@@ -367,11 +538,11 @@ Un proyecto de calidad sobresaliente integra los datos con una narrativa coheren
 
 Estos criterios son de carácter binario: o se cumplen o no se cumplen. Un fallo en cualquiera de ellos puede impedir la corrección del trabajo.
 
-- **Entrega memoria en HTML y código en Rmd compilable, con datos en RDS.** Se entrega el `.html` compilado más el `.Rmd` con los datos en formato `.rds` y metadatos (si hay) en formato `,xlsx`. El código debe funcionar en cualquier ordenador sin modificaciones: rutas relativas, sin dependencias externas y solo librerías del curso. Esto se verifica desde la Entrega 1; un `.Rmd` que no compila equivale a no entregado.
+- **Entrega memoria en HTML y código en Rmd compilable, con datos en RDS.** Se entrega el `.html` compilado más el `.Rmd` con los datos en formato `.rds` y metadatos (si hay) en formato `.xlsx`, junto con los ficheros `_analisis.Rmd` de los datasets y `utilidades.R`, sin los que la memoria no compila. El código debe funcionar en cualquier ordenador sin modificaciones: rutas relativas, sin dependencias externas y solo las librerías que aparecen en el libro de la asignatura. Si la **imagen de portada** es un fichero local, también hay que entregarla junto al `.Rmd`. Esto se verifica desde la Entrega 1; un `.Rmd` que no compila equivale a no entregado. Para comprobarlo antes de enviar, compila la memoria desde una carpeta temporal que contenga solo los ficheros que vas a subir (recuadro *Comprueba que la memoria compila solo con los ficheros que vas a subir*, en *Qué tienes que entregar*).
 
-- **Enlace al Dashboard en el servidor Shiny del DIS** *(solo Entrega 3).* El enlace debe aparecer al inicio de la memoria y estar operativo en el momento de la corrección. Un dashboard caído o inaccesible sin VPN equivale a no entregado.
+- **Enlace al Dashboard en el servidor Shiny del DIS** *(solo Entrega 3).* El enlace debe aparecer al inicio de la memoria y estar operativo en el momento de la corrección. Un dashboard caído o inaccesible sin VPN equivale a no entregado. **Además del despliegue, hay que entregar también el `.Rmd` del dashboard** (el mismo fichero que subes al servidor Shiny), junto con el resto de ficheros.
 
-- **Nombre de archivos correcto.** El `.Rmd` y el `.html` entregados deben empezar por `NombreApellido1`. Esto facilita la gestión de entregas.
+- **Nombre de archivos correcto.** El `.Rmd` y el `.html` de la memoria, y también el `.Rmd` del dashboard, deben empezar por `NombreApellido1`. Por ejemplo: `LuisAlvarezMemoria.Rmd`, `LuisAlvarezMemoria.html` y `LuisAlvarezDashboard.Rmd`. Esto facilita la gestión de entregas. **Sube los ficheros sueltos al Campus Virtual, nunca comprimidos en un `.zip` o `.rar`**: el profesor necesita poder abrir cada fichero directamente para corregirlo.
 
 ---
 
@@ -379,13 +550,13 @@ Estos criterios son de carácter binario: o se cumplen o no se cumplen. Un fallo
 
 La memoria no es un cuaderno de laboratorio: es un documento académico que debe leerse con fluidez de principio a fin.
 
-- **Texto atractivo, bien formateado, sin rastros de R.** El documento HTML no debe mostrar mensajes de carga de librerías, advertencias ni salidas de consola. El parámetro `message=FALSE, warning=FALSE` debe estar activo en los chunks que los generen. No se debe incluir `toc: true` en el cuerpo del texto — eso ya está configurado en la cabecera YAML. El uso de negritas, secciones bien delimitadas y párrafos cortos mejora la legibilidad. Usar bloques coloreados para enfatizar aspectos relevantes también ayuda mucho a la lectura. 
+- **Texto atractivo, bien formateado, sin rastros de R.** El documento HTML no debe mostrar código R, mensajes de carga de librerías, advertencias ni salidas de consola. El modelo de memoria ya trae `echo=FALSE` por defecto en las opciones globales (`knitr::opts_chunk$set(...)`): no lo cambies a `echo=TRUE` salvo en algún chunk puntual que quieras mostrar a propósito. El parámetro `message=FALSE, warning=FALSE` debe estar activo en los chunks que los generen. No se debe incluir `toc: true` en el cuerpo del texto — eso ya está configurado en la cabecera YAML. El uso de negritas, secciones bien delimitadas y párrafos cortos mejora la legibilidad. Usar bloques coloreados para enfatizar aspectos relevantes también ayuda mucho a la lectura.
 
-- **Texto coherente con hilo conductor común.** Cada sección debe conectar con la anterior. La introducción plantea preguntas que el análisis responde; las conclusiones cierran esas preguntas. Evita secciones que parezcan escritas de forma independiente y pegadas sin relación entre sí.
+- **Texto coherente con hilo conductor común.** La memoria debe tener un **hilo conductor** que conecte unos apartados con otros de forma lógica y ordenada, con un único objetivo: **dar respuesta a las preguntas de investigación formuladas**. Cada sección debe conectar con la anterior: la introducción plantea las preguntas, cada gráfico, tabla o modelo se incluye porque ayuda a responder alguna de ellas (y el texto dice a cuál y qué aporta), y las conclusiones las cierran una a una. **No se trata de añadir una cantidad enorme de apartados, gráficos y tablas uno detrás de otro sin conexión**: un apartado que no lleva a responder ninguna pregunta sobra, aunque sea correcto. Evita secciones que parezcan escritas de forma independiente y pegadas sin relación entre sí. Los **títulos de las subsecciones** ayudan a construir ese hilo: deben tener un alto significado respecto a los objetivos y las preguntas de investigación, y **nunca ser el tipo de gráfico** que se usa (una subsección no puede titularse «Gráfico de disco»), porque los gráficos son una herramienta para comunicar, no un objetivo del proyecto (recuadro *Títulos de las subsecciones* del Paso 3).
 
 - **Todas las secciones completadas correctamente siguiendo la metodología CRISP-DM** *(solo Entrega 3).* El modelo de memoria tiene secciones fijas que deben aparecer todas y estar desarrolladas, y cada una debe contener lo que le corresponde según la fase CRISP-DM que representa. Una sección con solo el título o con el texto de ejemplo sin sustituir se considera no completada.
 
-- **Cada cosa en su sección.** Los resultados no van en una sección propia: se presentan dentro de Modelado, Evaluación y Despliegue, según el momento CRISP-DM al que correspondan. Las tablas de estructura de datos van en Comprensión de los datos, no en Preparación.
+- **Cada cosa en su sección.** Los resultados no van en una sección propia: se presentan dentro de Preparación de los datos, Modelado, Evaluación y Despliegue, según el momento CRISP-DM al que correspondan. Las tablas de estructura de datos van en Comprensión de los datos, no en Preparación, y el análisis de los residuos de los modelos ARIMA va en Evaluación, no en Modelado.
 
 - **Aportaciones y conclusiones coherentes con el trabajo.** Las conclusiones deben derivarse directamente del análisis realizado, no ser genéricas. Las aportaciones deben ser específicas al dominio estudiado y al dataset elegido.
 
@@ -405,7 +576,10 @@ El evaluador comprueba que el alumno entiende los datos que está usando, no sol
 
 - **Conceptos claros desde el principio.** Si el proyecto trabaja con conceptos especializados (tasas de natalidad, índice de Gini, emisiones per cápita...), estos deben definirse la primera vez que aparecen. No se puede asumir que el lector los conoce.
 
-- **Elección correcta de atributos para el PCA** *(solo Entrega 3).* Para el análisis de componentes principales deben seleccionarse al menos cuatro atributos de interés e independientes por área geográfica. Las demás variables libres deben fijarse o filtrarse correctamente, de modo que el PCA se calcule sobre un conjunto bien definido y comparable entre áreas.
+- **Análisis de atributos en la memoria** *(solo Entrega 3).* La memoria debe incluir al menos un ejemplo completo de análisis de atributos:
+    - **Elección de los atributos.** Para el análisis de componentes principales deben seleccionarse al menos cuatro atributos de interés e independientes por área geográfica. Las demás variables libres deben fijarse o filtrarse correctamente, de modo que el PCA se calcule sobre un conjunto bien definido y comparable entre áreas.
+    - **En Modelado**, como mínimo, la **matriz de correlación** (`aedv_matriz_correlacion()`), el **biplot** del PCA (`aedv_pca_biplot()`) y el gráfico del **k-means** (`aedv_kmeans()` y `aedv_kmeans_grafico()`), hechos con las funciones `aedv_` de `utilidades.R` y en su versión dinámica (`dinamico = TRUE` en el biplot y en el k-means).
+    - **En Evaluación**, el gráfico de la **varianza explicada** (`aedv_pca_varianza_grafico()`), con la explicación de si el PCA ha conseguido reducir de forma efectiva la dimensión de los datos: cuántas componentes hacen falta (`aedv_pca_n_componentes()`) y qué porcentaje de la varianza recogen.
 
 ---
 
@@ -413,9 +587,25 @@ El evaluador comprueba que el alumno entiende los datos que está usando, no sol
 
 Las gráficas son el elemento más visible de la memoria. Una mala gráfica comunica más descuido que páginas de texto.
 
-- **Las primeras gráficas ilustran los conceptos de forma general y clara.** No se debe empezar el análisis con gráficas muy detalladas o de subconjuntos específicos. Las primeras visualizaciones deben dar una visión global del fenómeno estudiado antes de entrar en detalles.
+- **Las primeras gráficas ilustran los conceptos de forma general y clara.** No se debe empezar el análisis con gráficas muy detalladas o de subconjuntos específicos. Las primeras visualizaciones deben dar una visión global del fenómeno estudiado antes de entrar en detalles. Lo primero que hay que hacer es una **visión general visual de los diferentes indicadores con los que vamos a trabajar**, y para ello se usa un primer `facet_wrap`: **un indicador por panel** y, en cada panel, la evolución de las series temporales originales para algunas **áreas geográficas de referencia**, como Canarias, España, UE-27 o World.
 
-- **Calidad profesional: sin textos solapados ni códigos visibles, y autocontenidas.** Los ejes deben tener etiquetas legibles, sin textos solapados ni cortados, las leyendas no deben solaparse con los datos y los títulos deben ser informativos. La única excepción admitida para etiquetas de código son los grupos de edad. El tamaño de fuente debe ser legible: usa `theme_minimal()` o similar y ajústalo si hay muchas categorías. Además, cada gráfica debe ser **autocontenida**: entenderse sin ambigüedad con la sola información que aparece en ella; si hace falta, añade un `fig.cap` en el chunk para explicarla mejor.
+- **Calidad profesional: sin textos solapados ni códigos visibles, y autocontenidas.** Los ejes deben tener etiquetas legibles, sin textos solapados ni cortados, las leyendas no deben solaparse con los datos y los títulos deben ser informativos. El tamaño de fuente debe ser legible: usa `theme_minimal()` o similar y ajústalo si hay muchas categorías. Además, cada gráfica debe ser **autocontenida**: entenderse sin ambigüedad con la sola información que aparece en ella; si hace falta, añade un `fig.cap` en el chunk para explicarla mejor.
+
+    > **Sobre las etiquetas identificativas en los gráficos**: Para que un gráfico se entienda no puede usar códigos como etiquetas identificativas, es decir si, por ejemplo aparecen CCAA, no se pueden identificar en el gráfico por su código (por ejemplo "ES70" en lugar de "Canarias"). Además si las etiquetas son largas hay que cambiarlas por cortas que quepan en el gráfico, esto pasa con frecuencia por ejemplo,  en sectores económicos o enfermedades que pueden tener nombres muy largos. También hay que acortar nombres de regiones cuando son innecesariamente largos para identificarlos. Por ejemplo "Comunidad Foral de Navarra" se puede sustituir por "Navarra"
+
+    <div class="nota" id="errores-graficos">
+    <strong class="bloque-titulo">Algunos errores a evitar en los gráficos</strong>
+
+    * Demasiada información para el tipo de gráfico.
+    * Ausencia de títulos/subtítulos (los gráficos deben ser autocontenidos).
+    * Texto en los gráficos muy pequeño.
+    * Texto en los gráficos que se solapa o se sale de la zona visible.
+    * Colores mal elegidos o poco representativos.
+    * Leyendas innecesarias que repiten una clasificación que ya se ve en el gráfico.
+    * Relación ancho/alto del gráfico inadecuada (`fig.asp`).
+    * Etiquetas identificativas inadecuadas: se usan códigos o nombres demasiado largos.
+
+    </div>
 
     <div class="discusion">
     <strong class="bloque-titulo">Requisito para que el proyecto sea APTO</strong>
@@ -423,11 +613,24 @@ Las gráficas son el elemento más visible de la memoria. Una mala gráfica comu
     **Todos** los gráficos del proyecto deben cumplir estos requisitos de calidad. Basta con que algunos no los cumplan para que el proyecto no se considere apto.
     </div>
 
+
 - **Todas las gráficas dinámicas.** Todas las visualizaciones de la memoria deben ser interactivas (Plotly o similar). Una gráfica estática de ggplot sin convertir con `ggplotly()` o `renderPlotly()` no cumple este criterio. El título, subtítulo o `fig.cap` deben identificar claramente qué muestra la gráfica.
 
 - **No repetir la misma gráfica cambiando los datos.** Si una gráfica de serie temporal funciona bien para un atributo, no la repitas para otros cinco atributos consecutivos con el mismo código. Usa `facet_wrap` o presenta un selector interactivo en el dashboard.
 
-- **Gráficas de disco, barra, HeatMap y diagramas de caja en la memoria.** La memoria debe incluir al menos estos cuatro tipos de gráficas. Cada tipo tiene un propósito: los diagramas de caja para distribuciones y comparación entre grupos, los HeatMaps para correlaciones o evolución temporal cruzada, los de disco para proporciones, y los de barra para comparaciones categóricas.
+- **Series temporales con `facet_wrap`, gráficas de disco, barra, HeatMap y diagramas de caja en la memoria.** La memoria debe incluir al menos estos cinco tipos de gráficas. Cada tipo tiene un propósito: las series temporales con `facet_wrap` para la visión general de la evolución de los indicadores (es la primera gráfica de la memoria), los diagramas de caja para distribuciones y comparación entre grupos, los HeatMaps para correlaciones o evolución temporal cruzada, los de disco para proporciones, y los de barra para comparaciones categóricas.
+
+- **Tablas grandes: recortadas y con scroll.** Una tabla con muchas filas o columnas mostrada entera ocupa demasiado espacio en la memoria sin aportar nada. Si su tamaño es excesivo, **recórtala** antes de mostrarla: quédate con las columnas relevantes (`select()`) y con las primeras filas (`slice(1:10)`) o las que interesen (`filter()`). Después, **envuelve el chunk en `<div class="tabla-scroll-xy">`** (estilo definido en `estilos.css`): la tabla se muestra con la cabecera fija y unas pocas filas a la vista, y el resto se recorre con barras de desplazamiento horizontal y vertical. Deja una línea en blanco antes y después del chunk, y termina la tabla con `knitr::kable()`: sin él, la tabla sale como texto de consola y el recuadro no tiene nada que desplazar. Por ejemplo:
+
+    ````
+    <div class="tabla-scroll-xy">
+
+    `r ''````{r}
+    datos |> select(region, fecha, valor) |> slice(1:10) |> knitr::kable()
+    ```
+
+    </div>
+    ````
 
 ---
 
@@ -435,17 +638,168 @@ Las gráficas son el elemento más visible de la memoria. Una mala gráfica comu
 
 El dashboard es el entregable técnico más exigente. Debe estar desplegado y accesible el día de la entrega.
 
-- **Bien diseñado e ilustra los datos en su máxima generalidad.** El dashboard no es un subconjunto de la memoria: debe permitir explorar todas las variables originales del dataset, no solo las que se analizaron en la memoria. El diseño visual debe ser limpio, con paneles bien organizados y controles intuitivos.
+<div class="discusion">
+<strong class="bloque-titulo">El cuadro de mandos de referencia es obligatorio</strong>
 
-- **Series temporales con `facet_wrap` y selección múltiple de atributos.** Debe existir un panel de exploración profunda de series temporales que reparta los datos en gráficas individuales con `facet_wrap` (por ejemplo, una por región) y que además permita **dibujar varios atributos dentro de cada gráfica individual**. Esto permite al usuario hacer comparaciones rápidas entre variables.
+Tu dashboard tiene que partir **obligatoriamente** de la plantilla de cuadro de mandos de la asignatura, **adaptada a tus datos**. Hay dos ejemplos de la misma plantilla, que solo se diferencian en lo marcado con ✎; parte del que más se parezca a tus datos:
 
-- **Modelos ARIMA.** El dashboard debe incluir al menos un panel con modelado ARIMA interactivo: el usuario selecciona la serie y el modelo hace la predicción. Se valora que se muestren los parámetros del modelo y el intervalo de confianza de la predicción.
+* [Dashboard_eurostat_gasto_publico.Rmd](https://ctim.es/AEDV/Dashboard_eurostat_gasto_publico.Rmd): el gasto público por sectores de Eurostat, con **un atributo** (el sector).
+* [Dashboard_epa_ocupados.Rmd](https://ctim.es/AEDV/Dashboard_epa_ocupados.Rmd): los ocupados de la EPA, con **tres atributos** (el sexo, el grupo de edad y el indicador: los sectores económicos y el incremento de la población), dos medidas (`valor_absoluto`, los ocupados, y `valor_relativo`, los ocupados por cada 100 personas en edad de trabajar) y **dos niveles territoriales**, las comunidades autónomas y las provincias, cada uno con su mapa.
 
-- **Mapas coropléticos.** Las variables deben poder visualizarse sobre un mapa. Para datos de Canarias usa `sf` con los límites municipales o insulares; para datos del Banco Mundial usa mapas de países. El mapa debe ser interactivo (tooltip al pasar el ratón) y permitir cambiar la variable representada.
+Para aplicar la plantilla a otro dataset solo hay que cambiar lo marcado con ✎, en cuatro sitios:
 
-- **Comparación de atributos con Yeo-Johnson.** El dashboard debe incluir un panel que permita comparar distribuciones de atributos aplicando la transformación Yeo-Johnson para normalizar variables asimétricas. Esto facilita comparar variables con escalas muy distintas.
+1. **PASO 1**: el título (cabecera YAML).
+2. **PASO 2**: la lectura de los datos (un `.rds` organizado como se explica en el recuadro siguiente) y de la geometría (ficheros `geojson`), en el chunk `global`.
+3. **PASO 3**: qué columnas son atributos y cuál es su total, los rótulos (cómo se llaman las áreas y los atributos de tus datos) y las opciones con las que arrancan los controles (chunk `global`).
+4. **PASO 4**: el título y el texto de la página de presentación de los datos.
 
-- **Matriz de correlación y PCA.** Debe haber un panel de análisis multivariante que incluya la matriz de correlación entre atributos y un biplot de PCA. Ambos deben ser interactivos y responder a la selección de variables o años.
+Todo lo demás (las medidas, las áreas, las categorías de los atributos, los periodos, el incremento respecto al año anterior y las opciones de todos los controles) se deduce de los datos. Los dos ejemplos tienen una página obligatoria de descripción de los datos, que termina con una muestra de la tabla que leen, y las cinco páginas de gráficos obligatorias:
+
+* **Series**: exploración profunda de las series temporales que debe permitir visualizar y comparar (visualmente) la evolución de todas series temporales disponibles. 
+* **Predicción**: predicción con ARIMA o STL + ARIMA y análisis del error del ajuste.
+* **Mapa**: mapa coroplético.
+* **Comparación**: dos combinaciones de atributos frente a frente (dispersión, recta de regresión y tests), con Yeo-Johnson.
+* **PCA**: matriz de correlación, PCA y k-means. Las columnas son las categorías de un atributo o, si en el desplegable múltiple «Atributos del PCA» se eligen varios, las combinaciones de sus categorías (sexo e indicador: «Mujeres · Servicios»…); los atributos no elegidos se fijan en una categoría.
+
+En todas las páginas se elige la medida y el **dato presentado**: el valor de la medida o su **incremento en porcentaje respecto al año anterior** (con datos trimestrales o mensuales, respecto al mismo trimestre o mes del año anterior: el incremento interanual), que se calcula una sola vez al arrancar. En el mapa, la comparación y el PCA el periodo (año, trimestre o mes) puede ser uno concreto, el último disponible de cada área o la media en el periodo; con datos trimestrales o mensuales, además, la **última media anual** (la media del último año completo de cada área), que es la que sale al arrancar.
+
+La plantilla es un punto de partida: tu dashboard puede incluir páginas adicionales pero hay que tener siempre presente el tiempo de carga del dashboard cuando se añaden cosas nuevas. 
+
+</div>
+
+<div class="discusion">
+<strong class="bloque-titulo">Cómo tienen que llegar los datos al dashboard</strong>
+
+En general, el dashboard **no lee los datos originales**, sino un fichero **`.rds`** con los datos organizados como se explica a continuación, y la geometría del mapa, de ficheros **`geojson`**. Todos van **en la misma carpeta que el dashboard**, se suben al servidor junto a él, y el PASO 2 solo los lee **en local**. De la geometría se eligen dos columnas, la del código del área y la de su nombre:
+
+```{verbatim}
+DATOS     <- readRDS("mis_datos.rds")
+GEOMETRIA <- leer_geojson("mi_geometria.geojson") |>
+  select(codigo = <columna con el código del área>, nombre = <columna con su nombre>)
+```
+
+(Los dos ejemplos leen sus ficheros desde `ctim.es` para poder abrirlos sin descargar nada más; tu dashboard, no.)
+
+**Los datos son una tabla *tidy***, con una fila por área, combinación de los atributos, periodo y medida, y estas columnas:
+
+* `codigo`: el código del área, el mismo que en la geometría (el código NUTS de cada región, el ISO de cada país…).
+* `area`: el nombre del área geográfica.
+* `nivel` (opcional): el nivel territorial del área, si tus datos **mezclan áreas de varios niveles** (comunidades, islas, municipios…). Ver más abajo.
+* **Una columna por atributo**, con el nombre que quieras. Un atributo es una **variable categórica que no es una medida**: el sector, el sexo, el grupo de edad… Sus categorías son los valores de su columna, y si tiene una categoría que es la suma de las demás (el total), va en la misma columna, como una categoría más.
+* `periodo`: el periodo de cada dato, **con la frecuencia de los datos originales**: el año (un número entero), el trimestre o el mes. **No hay que pasar los datos a años**: los rótulos, el incremento y la predicción (con estacionalidad si el dato es trimestral o mensual) se adaptan solos. El trimestre y el mes pueden ir como `yearquarter()` y `yearmonth()` de `tsibble`, o como texto con el formato del INE («2024T3», «2024M07»).
+* `medida`: la medida no es un atributo, es la forma en que se mide el atributo que estamos considerando. Por ejemplo, esta columna se suele usar para distinguir, si procede, entre una variable expresada en valores absolutos o en valores relativos (por ejemplo per-capita). 
+* `valor`: el valor numérico de la medida.
+
+El **sexo, el grupo de edad** (y cualquier otra variable categórica, como el sector económico) van cada uno en **su propia columna**, con una fila por cada combinación de sus categorías, **incluidas las de los totales** («Ambos sexos», «Total»…). No hay que juntarlos en una sola columna: el dashboard pone un desplegable por atributo y los combina él solo. Una combinación sin dato no lleva fila (no hace falta una fila con `NA`).
+
+**Ejemplo con un atributo y datos anuales: el gasto público** (`Dashboard_eurostat_gasto_publico.Rmd`). El único atributo es el **sector** (con el «Total» como una categoría más), y las **cuatro medidas** van en la columna `medida`: `valor_absoluto` (gasto en millones de euros), `valor_per_capita` (gasto en euros por habitante), `pct_pib` (% del PIB) y `pct_gasto` (% del gasto público total, que no existe en el Total y por eso no tiene fila). Algunas filas:
+
+<div class="tabla-scroll">
+
+| codigo | area | sector | periodo | medida | valor |
+|---|---|---|---|---|---|
+| ESP | España | Salud | 2023 | valor_absoluto | 98630 |
+| ESP | España | Salud | 2023 | valor_per_capita | 2039.8 |
+| ESP | España | Salud | 2023 | pct_pib | 6.6 |
+| ESP | España | Salud | 2023 | pct_gasto | 14.5 |
+| ESP | España | Total | 2023 | valor_absoluto | 680225 |
+| ESP | España | Total | 2023 | valor_per_capita | 14068.0 |
+| ESP | España | Total | 2023 | pct_pib | 45.4 |
+| EU27_2020 | UE-27 | Salud | 2023 | pct_pib | 7.2 |
+
+</div>
+
+`ESP` es el código ISO de tres letras, el mismo de la geometría de los países; la UE-27 no tiene polígono y sale en todas las páginas salvo en el mapa.
+
+**Ejemplo con tres atributos, datos trimestrales y dos niveles territoriales: los ocupados de la EPA** (`Dashboard_epa_ocupados.Rmd`). Los atributos son el **sexo**, el **grupo de edad** y el **indicador** (los sectores económicos, su total `Total_sectores` y el incremento de la población), cada uno en su columna y con su total; las medidas, `valor_absoluto` (ocupados en miles de personas, un dato por trimestre) y `valor_relativo` (ocupados por cada 100 personas de 16 y más años del mismo sexo y edad; en el incremento de la población, el incremento en %, que solo tiene esta medida); y la columna `nivel` separa las comunidades de las provincias. Algunas filas:
+
+<div class="tabla-scroll">
+
+| codigo | area | nivel | sexo | edad | indicador | periodo | medida | valor |
+|---|---|---|---|---|---|---|---|---|
+| 05 | Canarias | Comunidad | Hombres | De 25 a 54 años | Servicios | 2026 Q3 | valor_absoluto | 320.1 |
+| 05 | Canarias | Comunidad | Mujeres | De 25 a 54 años | Servicios | 2026 Q3 | valor_absoluto | 351.5 |
+| 05 | Canarias | Comunidad | Ambos sexos | De 25 a 54 años | Servicios | 2026 Q3 | valor_absoluto | 671.6 |
+| 05 | Canarias | Comunidad | Ambos sexos | Total | Servicios | 2026 Q3 | valor_absoluto | 942.5 |
+| 05 | Canarias | Comunidad | Ambos sexos | De 25 a 54 años | Total_sectores | 2026 Q3 | valor_absoluto | 766.7 |
+| 05 | Canarias | Comunidad | Ambos sexos | Total | Total_sectores | 2026 Q3 | valor_absoluto | 1073.6 |
+| 05 | Canarias | Comunidad | Ambos sexos | Total | Total_sectores | 2026 Q3 | valor_relativo | 53.8 |
+| 05 | Canarias | Comunidad | Ambos sexos | Total | Incremento población (%) | 2026 Q3 | valor_relativo | 42.5 |
+| 35 | Las Palmas | Provincia | Ambos sexos | Total | Servicios | 2026 Q3 | valor_absoluto | 492.3 |
+| 35 | Las Palmas | Provincia | Ambos sexos | Total | Total_sectores | 2026 Q3 | valor_absoluto | 557.6 |
+| 38 | Santa Cruz de Tenerife | Provincia | Ambos sexos | Total | Total_sectores | 2026 Q3 | valor_absoluto | 516.0 |
+
+</div>
+
+Los hombres y las mujeres suman «Ambos sexos» (320.1 + 351.5 = 671.6), y las dos provincias, Canarias (557.6 + 516.0 = 1073.6 en el total). Los códigos son los del INE: `05` es Canarias como comunidad, y `35` y `38`, sus provincias. El periodo es el trimestre (`2026 Q3`, el tercero de 2026, como lo imprime R), la frecuencia con la que publica la EPA.
+
+**Varios niveles territoriales.** Una tabla puede mezclar áreas de distintos niveles (comunidades autónomas, islas, municipios; países y regiones…). Entonces la columna `nivel` dice el de cada fila («Comunidad», «Isla», «Municipio»…), y no es un atributo ni una medida: el dashboard pone un desplegable «Nivel territorial» y cada página trabaja con las áreas de un nivel. Un mismo nombre puede repetirse en dos niveles (Madrid comunidad y Madrid provincia), y en cada nivel no puede haber filas repetidas para la misma área, combinación de atributos, periodo y medida. Un nivel no tiene por qué tener todas las combinaciones de atributos: el ejemplo de la EPA tiene los grupos de edad por comunidad, pero no por provincia. Los códigos de las áreas (NUTS, INE…) van en la columna `codigo`. Cualquier otra columna que no sea de las de arriba se descarta.
+
+**La geometría** se lee de un fichero `geojson`, del que se eligen dos columnas: `codigo` (el mismo que en los datos) y `nombre`. Con varios niveles, cada uno tiene su fichero, y la geometría es una lista con el nombre de cada nivel:
+
+```{verbatim}
+GEOMETRIA <- list(
+  Comunidad = leer_geojson("ccaa.geojson") |> select(codigo = codauto, nombre = ccaa.shortname.es),
+  Isla      = leer_geojson("islas.geojson") |> select(codigo = ..., nombre = ...))
+```
+
+Un nivel sin geometría (el total nacional, por ejemplo) sale en todas las páginas salvo en el mapa.
+
+</div>
+
+<div class="discusion">
+<strong class="bloque-titulo">Cómo adaptar la plantilla a tus datos (también con ayuda de la IA)</strong>
+
+1. **Elige el ejemplo más parecido a tus datos**: el del gasto público si tienen un solo atributo, el de la EPA si tienen varios. Descarga su `.Rmd` y guárdalo en la carpeta de tu dashboard.
+2. **Ten tus datos en el `.rds`** del recuadro anterior, organizado como allí se explica (`mis_datos.rds`, tidy), y la geometría en sus ficheros `geojson`, en la misma carpeta.
+3. **Comprueba que el `.rds` está bien organizado**. Debe haber un solo valor por nivel, área, combinación de atributos, periodo y medida, y conviene saber qué áreas no tienen polígono:
+
+    ```{verbatim}
+    datos |> count(nivel, area, sexo, edad, indicador, periodo, medida) |> filter(n > 1) # tiene que salir vacío
+    setdiff(datos$codigo, geometria$codigo) # áreas sin polígono (no salen en el mapa)
+    ```
+
+4. **Adapta el `.Rmd` cambiando SOLO lo marcado con ✎**: el título (PASO 1); la lectura de tu `.rds` y de tus `geojson` en local (PASO 2); qué columnas son atributos y su total, los rótulos y las opciones con las que arranca cada control (PASO 3); y el título y el texto de la página de presentación de tus datos (PASO 4).
+5. **Pruébalo en tu ordenador** con *Run Document*. Si los datos no están organizados como espera la plantilla, el dashboard se para al arrancar y dice qué falla. Mira la muestra de la tabla de entrada al final de la primera página y recorre todas las páginas y controles.
+6. **Despliégalo** en el servidor Shiny del DIS (Paso 4): sube el `.Rmd`, el `.rds` y los `geojson`.
+
+**Si usas un asistente de IA**, dale el `.Rmd` del ejemplo y descríbele bien tus datos. Por ejemplo:
+
+```{verbatim}
+Te adjunto la plantilla de cuadro de mandos Dashboard_epa_ocupados.Rmd. Tengo
+mis datos organizados como pide la plantilla (PASO 2):
+- mis_datos.rds: una tabla tidy con las columnas codigo, area, <nivel, si
+  mezcla varios niveles territoriales>, <mis atributos>, periodo, medida y valor;
+- la geometría en <mi_geometria.geojson, o un geojson por nivel>, con el código
+  del área en la columna <...> y su nombre en la columna <...>.
+Mis datos son <qué son las áreas y sus niveles; qué atributos hay y cuál es el
+total de cada uno; qué medidas; si los datos son anuales, trimestrales o mensuales, y de qué periodo>.
+
+Adapta la plantilla a mis datos cambiando SOLO lo marcado con ✎ (PASOS 1 a 4),
+y lee los ficheros en local con readRDS() y leer_geojson(). No cambies nada
+más y explícame cada cambio.
+```
+
+Recuerda los límites del uso de la IA (*Errores frecuentes a evitar*): tienes que **entender y poder explicar** los cambios del dashboard, y **comprobar tú** el resultado con los pasos 3 y 5.
+
+</div>
+
+<div class="nota">
+<strong class="bloque-titulo">La carga del dashboard puede ser lenta: cómo acelerarla</strong>
+
+Un dashboard con varias páginas puede tardar en abrirse, porque al arrancar se ejecuta todo el documento: se cargan las librerías, se leen los datos y se calculan todas las páginas. Algunas estrategias sencillas para acelerarlo (la plantilla de referencia de arriba las aplica todas):
+
+1. **Guarda los datos ya preprocesados en un `.rds`.** Si antes de usar los datos los filtras, cambias de formato o unes tablas, haz ese preprocesado una sola vez fuera del dashboard, guarda el resultado con `saveRDS()` y, en el dashboard, carga directamente esa tabla procesada con `readRDS()`.
+2. **No calcules todas las páginas de golpe.** Pon en cada página un botón para calcular, rellenar o actualizar sus resultados (`actionButton()` con `eventReactive()`): así, al abrir el dashboard no se calcula nada, y cada página solo hace sus cuentas cuando el usuario lo pide.
+3. **Carga lo común una sola vez, en el chunk `global`.** En un flexdashboard con Shiny, el chunk llamado `global` (```` ```{r global, include=FALSE} ````) se ejecuta una sola vez y lo comparten todos los usuarios. Pon ahí las librerías, `utilidades.R` y la lectura de los datos, y lee los datos **una sola vez** aunque los usen varias páginas.
+4. **Quédate solo con lo que necesitas.** Antes de guardar el `.rds`, quita las columnas y filas que el dashboard no usa. Con los mapas, recorta la geometría a las áreas de tus datos: es lo que se envía al navegador cada vez que se dibuja el mapa.
+5. **No cargues librerías que no uses**, y prefiere los ficheros locales (subidos al servidor junto al dashboard) a las descargas desde una URL, que son más lentas y, fuera del chunk `global`, se repiten cada vez que alguien abre el dashboard.
+
+</div>
+
+- **Bien diseñado e ilustra los datos en su máxima generalidad.** El dashboard no es un subconjunto de la memoria: debe permitir explorar todas las variables originales del dataset, no solo las que se analizaron en la memoria. El diseño visual debe ser limpio, con paneles bien organizados y controles intuitivos. Además, debe incluir, como mínimo, las cinco páginas del cuadro de mandos de referencia adaptadas a tus datos (recuadro de arriba).
+
+
 
 - **Variables fijadas dinámicamente con Inputs.** Todas las variables del dashboard deben controlarse mediante Inputs interactivos (selectores, sliders, etc.). No se deben fijar valores a mano en el código: el usuario ha de poder cambiar la variable, el año o la región desde la interfaz.
 
@@ -459,6 +813,12 @@ El dashboard es el entregable técnico más exigente. Debe estar desplegado y ac
 Las fechas de la Google Sheet son verificables. Un registro reconstruido al final, con todas las sesiones en los últimos días antes de la entrega, no es creíble y se valora como No Satisfactorio.
 </div>
 
-- **Uso de Google Sheet para el control de dedicación.** La hoja debe estar activa desde el principio del proyecto, con entradas regulares que reflejen el progreso real. La memoria la lee automáticamente para generar el Anexo II — si la hoja no está bien configurada, el documento no compila.
+- **Uso de Google Sheet para el control de dedicación.** La hoja debe estar activa desde el principio del proyecto, con entradas regulares que reflejen el progreso real, y debe estar **operativa y dar resultados coherentes**: sin valores `NA` y sin actividades incompletas (sin fecha de inicio, sin fecha de fin o sin minutos calculados). La memoria la lee automáticamente para generar el Anexo II — si la hoja no está bien configurada o tiene actividades a medio registrar, el documento puede no compilar o el Anexo II puede salir con huecos.
 
 - **Coherencia entre horas registradas y trabajo realizado.** Un proyecto muy elaborado con pocas horas registradas, o muchas horas con un resultado pobre, genera inconsistencias que el evaluador detecta. El registro de actividades debe ser acorde al nivel de desarrollo de cada fase CRISP-DM.
+
+---
+
+## Revisión entre entregas
+
+- **Incorporar los cambios solicitados por el profesor en la anterior entrega** *(Entregas 2 y 3).* Cada evaluación puede pedir cambios en apartados ya entregados, no solo dar el visto bueno a lo nuevo (recuadro *Las tres entregas del proyecto*, en *Qué tienes que entregar*). La entrega siguiente debe mostrar que esos comentarios se han tenido en cuenta: no basta con añadir los apartados nuevos si lo ya evaluado se deja sin corregir.

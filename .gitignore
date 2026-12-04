@@ -1,5 +1,9 @@
 .Rhistory
 .RData
 .Rproj.user/
+Rplots.pdf
+*_cache/
+*_files/
+SelecciónDatasetsProyecto/
 scratch/
 .claude/

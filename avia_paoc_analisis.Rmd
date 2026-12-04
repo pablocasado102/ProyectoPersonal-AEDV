@@ -1,26 +1,18 @@
 <!--
-Análisis del dataset "Air passenger transport by reporting country", generado por EUROSTAT_DatasetSelection.Rmd el 2026-10-20.
-Se incluye en la sección "Comprensión de los datos" de la memoria con este código, en un
-chunk con las opciones results='asis' y cache=FALSE:
-
-    vuelos <- aedv_incluir_dataset("avia_paoc_analisis.Rmd")
-
-No conviene editar este fichero: el texto explicativo del dataset se escribe en la memoria,
-antes o después del chunk que lo incluye.
+Análisis del dataset "Air passenger transport by type of schedule, transport coverage and country (Eurostat, avia_paoc)", generado por EUROSTAT_DatasetSelection.Rmd.
 -->
 
-### Air passenger transport by reporting country
+### Air passenger transport by type of schedule, transport coverage and country (Eurostat, avia_paoc)
 
-
-```{r,echo=TRUE}
-# se repite aquí (idéntico al de la sección "Descarga, limpieza y guardado") para
-# poder nombrar los ficheros sin depender de ningún chunk anterior
-#dataset.name <- "demo_r_pjanaggr3"   # poner el código del dataset que interese
-dataset.name <- "avia_paoc"
+```{r}
+dataset.name <- "avia_paoc" # código del dataset
 filename     <- dataset.name
+
+# tablas que devuelve aedv_incluir_dataset() al incluir este análisis en la memoria
+tablas_exportadas <- "data"
 ```
 
-```{r,echo=TRUE}
+```{r}
 metadatos <- openxlsx::read.xlsx(paste0(filename, "_metadatos.xlsx"))
 ```
 
@@ -29,8 +21,8 @@ metadatos <- openxlsx::read.xlsx(paste0(filename, "_metadatos.xlsx"))
 <div class="tabla-scroll">
 
 ```{r}
-# la descripción del dataset son varios miles de caracteres: dentro de una celda
-# de la tabla se sale de la página, así que se saca aparte, como párrafo
+# la descripción del topic son varios miles de caracteres: no se muestra aquí,
+# se consulta en el campo "Descripcion" del fichero _metadatos.xlsx
 metadatos |>
   filter(Campo != "Descripcion") |>
   knitr::kable()
@@ -38,25 +30,38 @@ metadatos |>
 
 </div>
 
-**Descripción del topic al que pertenece el  dataset**
-
-<div class="caja-scroll">
-
-```{r,results='asis'}
-cat(metadatos$Valor[metadatos$Campo == "Descripcion"])
-```
-
-</div>
-
-```{r,echo=TRUE}
+```{r}
 data <- readRDS(paste0(filename, ".rds"))
 ```
 
-**data**
+```{r, results='asis'}
+# columnas eliminadas al descargar el dataset por tener un solo valor (hoja
+# "Columnas eliminadas" del xlsx de metadatos; no existe en los generados antes)
+fichero_metadatos <- paste0(filename, "_metadatos.xlsx")
+if("Columnas eliminadas" %in% openxlsx::getSheetNames(fichero_metadatos)){
+  columnas_eliminadas <- openxlsx::read.xlsx(fichero_metadatos, sheet = "Columnas eliminadas",
+                                             sep.names = " ")
+  if(nrow(columnas_eliminadas) > 0){
+    cat("**Columnas eliminadas de la tabla original** por tener un único valor en todas las filas:\n\n")
+    cat(knitr::kable(columnas_eliminadas), sep = "\n")
+    cat("\n")
+  }
+}
+```
+
+**tabla procesada** con eliminación de columnas con valores únicos si procede (100 filas elegidas al azar)
+
+<div class="tabla-scroll-xy">
 
 ```{r}
-data
+# muestra de 100 filas al azar (semilla fija: sale la misma en cada compilación)
+set.seed(1)
+data |>
+  slice_sample(n = 100) |>
+  knitr::kable()
 ```
+
+</div>
 
 #### Información sobre las columnas de la tabla descargada
 
@@ -100,15 +105,15 @@ NUTS.computation <- function(s){
 
 ```{r, results='asis'}
 # results='asis' para poder envolver la salida de cada columna en HTML propio
-# (concretamente, la caja con scroll vertical de TIME_PERIOD). Sin 'asis' el
+# (la caja con scroll vertical, con 5 filas a la vista). Sin 'asis' el
 # <div>/<pre> se imprimirían como texto literal en vez de interpretarse.
-imprime_caja <- function(m, texto, scroll = FALSE){
+imprime_caja <- function(m, texto){
   cat("\n**", texto, "**\n\n", sep = "")
-  if(scroll) cat('<div class="caja-scroll">\n\n')
+  cat('<div class="caja-scroll caja-5">\n\n')
   cat("```\n")
   print(m)
   cat("```\n")
-  if(scroll) cat("\n</div>\n")
+  cat("\n</div>\n")
   cat("\n")
 }
 
@@ -125,9 +130,7 @@ for(col in colnames(data)){
       summarise(N.observ=dplyr::n()) |>
       as.matrix() |>
       noquote()
-    # el dataset puede tener muchas fechas distintas (mensuales, semanales...):
-    # se muestran en una caja con scroll vertical en vez de alargar la página
-    imprime_caja(tb, paste0("COLUMNA: TIME_PERIOD (", n_opciones, " opciones)"), scroll = TRUE)
+    imprime_caja(tb, paste0("COLUMNA: TIME_PERIOD (", n_opciones, " opciones)"))
     next
   }
  if(col=="geo"){
@@ -143,7 +146,7 @@ for(col in colnames(data)){
     next
  }
   tb <-  data |>
-    left_join(get_eurostat_dic(col)|>rename(!!col := code_name),
+    left_join(eurostat::get_eurostat_dic(col)|>rename(!!col := code_name),
               by=col) |>
     group_by(!!sym(col),full_name)|>
     summarise(N.Observ=dplyr::n()) |>
@@ -161,6 +164,9 @@ for(col in colnames(data)){
 }
 ```
 
+<!-- INICIO DE LA VALIDACIÓN AEDV -->
+
+#### Validación de requisitos AEDV
 
 **Nº de observaciones en España/Canarias**
 
@@ -186,10 +192,6 @@ data.geo |>
   left_join(LocalRegions,by="geo") |>
   relocate(full_name,.after = geo)
 ```
-
-
-
-
 
 ```{r}
 # --- FRECUENCIA DEL DATASET --------------------------------------------------
@@ -333,20 +335,7 @@ tb_val |>
 
 </div>
 
-
-<!-- INICIO DE LA VALIDACIÓN AEDV -->
-#### Validación de requisitos AEDV
-
-Esta sección resume, de un vistazo, si el dataset sirve como dataset principal del proyecto. Se comprueban los **cuatro criterios** de la asignatura sobre **cada combinación de atributos** (es decir, sobre cada serie temporal que el dataset permite seguir por región):
-
-* **Cobertura geográfica**: la combinación debe tener datos de al menos **25** países (NUTS 0), **90** regiones NUTS 1, **200** NUTS 2 o **500** NUTS 3. Basta con cumplirlo en **uno** de los cuatro niveles, porque un dataset por países no tiene por qué bajar a provincias.
-
-* **Datos actualizados**: el último dato debe ser de **2024** o posterior.
-
-* **Tamaño de las series temporales**: el **percentil 25 (P25)** del nº de fechas por región debe superar el umbral de su frecuencia: **10** para datos anuales, **20** para semestrales, **40** para trimestrales, **60** para mensuales, **200** para semanales y **1096** para diarios (tres años). Usar el P25 equivale a exigir que el **75 % de las regiones** alcance ese tamaño.
-
-* **Tamaño de las series temporales en España/Canarias**: el mismo umbral de arriba debe superarse también, de forma individual, en la serie de España (`ES`) o en alguna serie de Canarias (`ES7`, `ES70`, `ES703`..`ES709`). Basta con que se cumpla en **una de las dos**.
-
+**Cumplimiento de los criterios** por combinación de atributos
 
 <div class="tabla-scroll-xy">
 
@@ -378,7 +367,5 @@ De las **`r n_total`** combinaciones de atributos analizadas, **`r n_validos`** 
 
 El requisito de disponer de al menos 4 atributos válidos `r if(n_validos >= 4) "**se cumple ✓**" else paste0("**no se cumple ✗** — con la selección actual faltan ", 4 - n_validos, " combinación(es) válida(s) para alcanzar el mínimo de 4")`.
 
-
-
-
 <!-- FIN DE LA VALIDACIÓN AEDV -->
+
