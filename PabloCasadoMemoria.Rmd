@@ -113,7 +113,7 @@ operativa en el momento de la entrega final.
 -->
 
 <p style="font-size: 14px; text-align: center; margin: 18px 0;">
-  <a href="http://10.22.143.222:3838/sample-apps/pablocasado/PabloCasadoDashboard.Rmd" target="_blank" style="display: inline-block; padding: 12px 24px; background-color: #2971B0; color: white; text-decoration: none; border-radius: 6px; font-weight: bold; box-shadow: 0 2px 5px rgba(0,0,0,0.2);">
+  <a href="http://10.22.143.222:3838/sample-apps/a2712/PabloCasadoDashboard.Rmd" target="_blank" style="display: inline-block; padding: 12px 24px; background-color: #2971B0; color: white; text-decoration: none; border-radius: 6px; font-weight: bold; box-shadow: 0 2px 5px rgba(0,0,0,0.2);">
     📊 Abrir Cuadro de Mandos Interactivo (Shiny / flexdashboard)
   </a>
   <br>
@@ -1074,8 +1074,8 @@ La fase de despliegue de la metodología CRISP-DM se concreta en esta memoria re
 <center>
 <p style="font-size: 15px; margin: 15px 0;">
   🔗 <strong>Enlace oficial al Cuadro de Mandos:</strong><br>
-  <a href="http://10.22.143.222:3838/sample-apps/pablocasado/PabloCasadoDashboard.Rmd" target="_blank" style="color: #2971B0; font-weight: bold; text-decoration: underline;">
-    http://10.22.143.222:3838/sample-apps/pablocasado/PabloCasadoDashboard.Rmd
+  <a href="http://10.22.143.222:3838/sample-apps/a2712/PabloCasadoDashboard.Rmd" target="_blank" style="color: #2971B0; font-weight: bold; text-decoration: underline;">
+    http://10.22.143.222:3838/sample-apps/a2712/PabloCasadoDashboard.Rmd
   </a>
 </p>
 <p style="font-size: 12px; color: grey;"><em>(Accesible desde ordenadores conectados a la red del campus universitario o mediante la VPN del DIS: https://www.dis.ulpgc.es/vpn/)</em></p>
