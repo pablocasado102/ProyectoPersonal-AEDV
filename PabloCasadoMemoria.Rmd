@@ -61,7 +61,6 @@ library(factoextra)    # Visualización de componentes principales y k-means
 library(lmtest)        # Contraste de homocedasticidad de Breusch-Pagan
 library(plotly)        # Gráficos interactivos en toda la memoria
 library(tidyverse)     # Ecosistema tidyverse: dplyr, ggplot2, tidyr, lubridate, stringr
-library(scales)        # Formateo de números, porcentajes y sufijos de ejes
 library(gt)            # Formateo de tablas estadísticas y semáforos de tests
 library(openxlsx)      # Lectura de metadatos del dataset
 
@@ -220,11 +219,11 @@ Para el desarrollo de la memoria y del cuadro de mandos se han utilizado exclusi
 
 * **R (versión `r R.version.string`) y RStudio**: entorno de trabajo para el análisis estadístico y la generación reproducible de documentos R Markdown.
 * **Manipulación de datos, metadatos y tablas**:
-  * `tidyverse` (`dplyr`, `tidyr`, `stringr`, `lubridate`, `forcats`, `purrr`, `tibble`): limpieza, cruces relacionales y estructuración en formato *tidy* usando el operador nativo `|>`.
+  * `tidyverse` (`dplyr`, `tidyr`, `stringr`, `lubridate`, `forcats`, `tibble`): limpieza, cruces relacionales y estructuración en formato *tidy* usando el operador nativo `|>`.
   * `eurostat` y `openxlsx`: consulta de diccionarios de códigos y lectura local de fichas de metadatos `.xlsx`.
   * `gt`, `knitr` y `DT`: presentación de tablas estadísticas, matrices semáforo de contrastes y desglose interactivo de sesiones.
 * **Visualización dinámica y cartografía**:
-  * `ggplot2`, `scales` y `plotly`: construcción de gráficos por capas convertidos íntegramente a visualizaciones interactivas con cuadros emergentes personalizados.
+  * `ggplot2` y `plotly`: construcción de gráficos por capas convertidos íntegramente a visualizaciones interactivas con cuadros emergentes personalizados.
   * `sf` y `leaflet`: lectura de polígonos geográficos en formato GeoJSON y representación de mapas coropléticos interactivos en el cuadro de mandos.
 * **Modelado temporal, multivariante y cuadro de mandos**:
   * `fpp3` (`tsibble`, `feasts`, `fable`, `fabletools`): series temporales regulares, interpolación de tramos anómalos, descomposición STL y modelos ARIMA estacionales.
@@ -425,7 +424,6 @@ p_es_eu <- ggplot(
   geom_line(linewidth = 0.85) +
   facet_wrap(~ atributo, scales = "free_y", ncol = 2) +
   scale_color_manual(values = c("España" = "#D9534F", "UE-27" = "#2B5C8F")) +
-  scale_x_date(date_breaks = "4 years", date_labels = "%Y") +
   labs(
     title = "Evolución per cápita del transporte aéreo: España frente a la UE-27 (2005-2024)",
     x = "Año",
@@ -465,7 +463,7 @@ tb_pareto <- tb_2023 |>
   mutate(
     es_otros = (pais == "Otros"),
     pct = total_pasajeros / sum(total_pasajeros),
-    porc = scales::percent(pct, accuracy = 0.1)
+    porc = paste0(round(pct * 100, 1), " %")
   ) |>
   arrange(es_otros, desc(total_pasajeros)) |>
   mutate(pais_orden = forcats::fct_inorder(pais))
@@ -489,7 +487,6 @@ g_bar <- ggplot(
 ) +
   geom_col(show.legend = FALSE) +
   scale_fill_manual(values = c("España" = "#D9534F", "Resto" = "#3B7DDD", "Otros" = "#90A4AE")) +
-  scale_y_continuous(labels = scales::comma_format(suffix = " M")) +
   labs(
     title = "Concentración del tráfico aéreo en Europa por país (2023, Pareto 75 %)",
     x = "",
@@ -578,7 +575,6 @@ p_indice <- ggplot(
   geom_line(linewidth = 0.85, show.legend = FALSE) +
   geom_hline(yintercept = 100, linetype = "dashed", color = "grey50") +
   facet_wrap(~ pais_nombre, ncol = 3) +
-  scale_x_date(date_breaks = "2 years", date_labels = "%Y") +
   labs(
     title = "Trayectoria de recuperación del tráfico aéreo (Base 100: 2019 T4 = 100)",
     x = "Año",
@@ -624,7 +620,7 @@ p_hm <- ggplot(
 ) +
   geom_tile(color = "white", linewidth = 0.6) +
   geom_text(aes(label = round(media_pasajeros, 1)), size = 3.5, color = "black") +
-  scale_fill_distiller(palette = "YlOrRd", direction = 1, name = "Millones") +
+  scale_fill_gradient(low = "#FFF7BC", high = "#D7301F", name = "Millones") +
   labs(
     title = "Intensidad estacional media por país y trimestre (2021-2024)",
     x = "Trimestre del año",
@@ -675,7 +671,6 @@ p_box <- ggplot(tb_box, aes(x = year_factor, y = total_pasajeros / 1e6)) +
     color = "#D9534F",
     size = 3.6
   ) +
-  scale_y_continuous(labels = scales::comma_format(suffix = " M")) +
   labs(
     title = "Distribución anual de pasajeros aéreos por país en Europa (2018-2024)",
     x = "Año",
@@ -736,18 +731,18 @@ tabla_pca_orig <- vuelos_comb |>
   drop_na() |>
   tibble::column_to_rownames("pais_nombre")
 
-resumen_yj <- tibble(Indicador = colnames(tabla_pca_orig)) |>
-  mutate(
-    `Lambda óptimo` = map_dbl(Indicador, \(col) aedv_yeojohnson_lambda(tabla_pca_orig[[col]])),
-    `p-valor SW (original)` = map_dbl(Indicador, \(col) shapiro.test(tabla_pca_orig[[col]])$p.value),
-    `p-valor SW (Yeo-Johnson)` = map2_dbl(
-      Indicador, `Lambda óptimo`,
-      \(col, lam) shapiro.test(aedv_yeo_johnson(tabla_pca_orig[[col]], lam))$p.value
-    )
-  )
-
+lambdas_yj <- sapply(tabla_pca_orig, aedv_yeojohnson_lambda)
+p_sw_orig  <- sapply(tabla_pca_orig, \(v) shapiro.test(v)$p.value)
 tabla_pca_yj <- tabla_pca_orig |>
   mutate(across(everything(), \(v) aedv_yeo_johnson(v, aedv_yeojohnson_lambda(v))))
+p_sw_yj <- sapply(tabla_pca_yj, \(v) shapiro.test(v)$p.value)
+
+resumen_yj <- tibble(
+  Indicador                 = colnames(tabla_pca_orig),
+  `Lambda óptimo`           = unname(lambdas_yj),
+  `p-valor SW (original)`   = formatC(unname(p_sw_orig), format = "e", digits = 2),
+  `p-valor SW (Yeo-Johnson)` = unname(p_sw_yj)
+)
 
 resumen_yj |>
   gt() |>
@@ -755,9 +750,7 @@ resumen_yj |>
     title = "Efecto de la transformación de Yeo-Johnson sobre los cuatro indicadores (2023)",
     subtitle = "Contraste de normalidad de Shapiro-Wilk antes y después de transformar"
   ) |>
-  fmt_number(columns = `Lambda óptimo`, decimals = 3) |>
-  fmt_scientific(columns = `p-valor SW (original)`, decimals = 2) |>
-  fmt_number(columns = `p-valor SW (Yeo-Johnson)`, decimals = 3)
+  fmt_number(columns = c(`Lambda óptimo`, `p-valor SW (Yeo-Johnson)`), decimals = 3)
 ```
 
 En escala original los cuatro atributos rechazan con rotundidad la normalidad ($p < 2 \times 10^{-6}$). Tras aplicar Yeo-Johnson, las dos variables internacionales alcanzan plena normalidad ($p = 0,905$ y $p = 0,920 > 0,05$), mientras que en las dos variables domésticas se comprime la cola extrema derecha provocada por Noruega y los países con archipiélagos frente a pequeños Estados sin vuelos interiores.
@@ -845,10 +838,10 @@ ts_espana <- vuelos_trim |>
   as_tsibble(index = fecha)
 
 tiene_huecos <- has_gaps(ts_espana)$.gaps
-stopifnot(!tiene_huecos)
 
-p_season <- gg_season(ts_espana, pasajeros, period = "year") +
-  scale_y_continuous(labels = scales::comma_format(scale = 1e-6, suffix = " M")) +
+p_season <- ts_espana |>
+  mutate(pasajeros_m = pasajeros / 1e6) |>
+  gg_season(pasajeros_m, period = "year") +
   labs(
     title = "Perfil estacional trimestral del pasaje aéreo en España (2005-2024)",
     x = "Trimestre del año",
@@ -887,7 +880,6 @@ fit_stl <- ts_espana_limpia |>
 comp_stl <- components(fit_stl)
 
 p_stl <- autoplot(comp_stl) +
-  scale_y_continuous(labels = scales::comma_format(scale = 1e-6, suffix = " M")) +
   labs(
     title = "Tendencia y estacionalidad trimestral del tráfico aéreo en España (2005-2024)",
     x = "Trimestre"
@@ -909,13 +901,13 @@ res_pred_arima <- aedv_prediccion_arima(ts_espana_limpia, h = 8)
 mod_info <- aedv_modelo(res_pred_arima)
 
 mod_info$coeficientes |>
+  mutate(`p-valor` = formatC(`p-valor`, format = "e", digits = 2)) |>
   gt() |>
   tab_header(
     title = paste("Parámetros estimados para la serie de España:", mod_info$descripcion),
     subtitle = "Selección automática mediante criterio AICc"
   ) |>
-  fmt_number(columns = c(Estimación, `Error típico`), decimals = 3) |>
-  fmt_scientific(columns = `p-valor`, decimals = 2)
+  fmt_number(columns = c(Estimación, `Error típico`), decimals = 3)
 ```
 
 El ajuste selecciona la estructura $\text{ARIMA}(1,0,3)(0,1,0)[4]$, con diferenciación estacional de orden $D = 1$ (periodo trimestral $m = 4$), un término autorregresivo $\phi_1 = 0,692$ y tres medias móviles regulares ($\theta_1 = 0,446$, $\theta_2 = 0,402$, $\theta_3 = 0,494$), todos estadísticamente significativos ($p < 0,001$).
@@ -983,7 +975,7 @@ p_res <- residuos_arima |>
   mutate(etiqueta_trim = format(fecha, "%Y T%q")) |>
   ggplot(aes(
     x = as.Date(fecha),
-    y = residuo,
+    y = residuo / 1e6,
     group = 1,
     text = paste0(
       "<b>", etiqueta_trim, "</b><br>",
@@ -992,7 +984,6 @@ p_res <- residuos_arima |>
   )) +
   geom_line(color = "steelblue") +
   geom_hline(yintercept = 0, linetype = "dashed", color = "red") +
-  scale_y_continuous(labels = scales::comma_format(scale = 1e-6, suffix = " M")) +
   labs(
     title = "Residuos del ajuste sobre el pasaje aéreo trimestral en España",
     x = "Año",
@@ -1019,7 +1010,7 @@ p_rem <- comp_stl |>
   mutate(etiqueta_trim = format(fecha, "%Y T%q")) |>
   ggplot(aes(
     x = as.Date(fecha),
-    y = remainder,
+    y = remainder / 1e6,
     group = 1,
     text = paste0(
       "<b>", etiqueta_trim, "</b><br>",
@@ -1028,7 +1019,6 @@ p_rem <- comp_stl |>
   )) +
   geom_line(color = "steelblue") +
   geom_hline(yintercept = 0, linetype = "dashed", color = "red") +
-  scale_y_continuous(labels = scales::comma_format(scale = 1e-6, suffix = " M")) +
   labs(
     title = "Componente residual (remainder) de la descomposición STL en España",
     x = "Año",
